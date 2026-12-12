@@ -1,0 +1,172 @@
+{
+  "fecha": "2026-12-08T23:52:02.358Z",
+  "etiqueta": "caliente",
+  "base_url": "http://127.0.0.1:3000",
+  "resumen": {
+    "total": 9,
+    "ok": 9,
+    "warn": 0,
+    "fail": 0,
+    "tiempo_promedio_ms": 4797,
+    "tiempo_max_ms": 16900
+  },
+  "resultados": [
+    {
+      "id": "cat-01",
+      "categoria": "catalogo",
+      "mensaje": "¿Qué categorías y productos trabajan?",
+      "http_status": 200,
+      "tiempo_total_ms": 80,
+      "modo_obtenido": "catalogo_resumen",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "Estos son los productos y rubros activos que trabajamos en el local:\n• [Abrasivos y mechas] Discos para amoladora y mechas de taladro (Tyrolit)\n• [Adhesivos y selladores] Adhesivos y selladores (Poxipol / Silicona / Enduido) (Poxipol)\n• [Electricidad] Cable unipolar normalizado IRAM (por metro) (Sica)\n• [Electricidad] Cinta aisladora PVC Tacsa (Tacsa)\n• [Electricidad] Lámpara LED rosca E27 (Sica)\n• [Electricidad] Llave térmica bipolar curva C Sica (Sica)\n• [Electricidad] Tomacorriente y módulo eléctrico Jeluz (Jeluz)\n• [Fijaciones] Clavo cabeza plana punta París (Genérica)\n• [Fijaciones] Remache de hierro para cabo de pala (Genérica)\n• [Fijaciones] Tarugo plástico con tope (Fischer)\n• [Herramientas manuales] Cabo de madera para herramientas (Gherardi)\n• [Herramientas manuales] Destornillador aislado Stanley (Stanley)\n• [Herramientas manuales] Hoja de sierra bimetal Bahco 12 pulgadas (Bahco)\n• [Herramientas manuales] Pala forjada Gherardi con cabo (Gherardi)\n• [Pinturería] Lija en hoja (agua y madera) (Tyrolit)\n• [Pinturería] Pincel y rodillo para pintura (Alba)\n• [Plomería] Cabezal cerámico cuarto de vuelta (FV)\n• [Plomería] Cinta de teflón alta densidad PTFE (Hidro 3)\n• [Plomería] Cuerito de goma para canilla (FV)\n• [Plomería] Flexible mallado acero inoxidable (FV)\n• [Plomería] Flotante con boya para tanque de agua (FV)\n• [Plomería] Llave de paso esférica roscada PVC (Hidro 3)\n• [Plomería] Sellador de roscas Hidro 3 (Hidro 3)\n• [Tornillería] Bulón hexagonal galvanizado con tuerca (Genérica)\n• [Tornillería] Tornillo autoperforante punta mecha (Bulit)\n• [Tornillería] Tornillo T2 punta aguja para durlock (Bulit)",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "sku-01",
+      "categoria": "busqueda_directa",
+      "mensaje": "Necesito mecha acero rápido HSS 6mm",
+      "http_status": 200,
+      "tiempo_total_ms": 106,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.2731,
+      "mejor_distancia_topK": 0.2731,
+      "skus_devueltos": [
+        "CON-004"
+      ],
+      "respuesta": "Tengo esto que te sirve:\n• Discos para amoladora y mechas de taladro (Mecha acero rápido HSS 6mm) [CON-004]: $2700.00 — hay 19 en stock.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "stock-01",
+      "categoria": "sin_stock",
+      "mensaje": "¿Tenés clavo cabeza plana de 3 pulgadas?",
+      "http_status": 200,
+      "tiempo_total_ms": 65,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.2645,
+      "mejor_distancia_topK": 0.2645,
+      "skus_devueltos": [
+        "CLV-300"
+      ],
+      "respuesta": "Tengo esto que te sirve:\n• Clavo cabeza plana punta París (3\") [CLV-300]: $38.00 — sin stock por ahora.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "medida-01",
+      "categoria": "medidas_variantes",
+      "mensaje": "¿Tornillo autoperforante de 8 x 1 o 8 x 2?",
+      "http_status": 200,
+      "tiempo_total_ms": 62,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.2689,
+      "mejor_distancia_topK": 0.19,
+      "skus_devueltos": [
+        "TAP-082",
+        "TAP-081",
+        "TAP-102",
+        "TAP-103",
+        "TAP-124"
+      ],
+      "respuesta": "Tengo estas opciones en el local:\n• Tornillo autoperforante punta mecha (8 × 2\") [TAP-082]: $62.00 — hay 410 en stock.\n• Tornillo autoperforante punta mecha (8 × 1\") [TAP-081]: $45.00 — hay 640 en stock.\n• Tornillo autoperforante punta mecha (10 × 2\") [TAP-102]: $78.00 — hay 88 en stock.\n• Tornillo autoperforante punta mecha (10 × 3\") [TAP-103]: $96.00 — hay 54 en stock.\n• Tornillo autoperforante punta mecha (12 × 4\") [TAP-124]: $148.00 — sin stock por ahora.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "asesor-01",
+      "categoria": "asesoramiento",
+      "mensaje": "Tengo una gotera en la canilla, ¿qué me sirve?",
+      "http_status": 200,
+      "tiempo_total_ms": 16900,
+      "modo_obtenido": "asesoramiento_ferretero",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.3748,
+      "mejor_distancia_topK": 0.3103,
+      "skus_devueltos": [
+        "PLO-001",
+        "PLO-011",
+        "PLO-002",
+        "CON-006",
+        "PLO-012"
+      ],
+      "respuesta": "El cuerito de goma para canilla de 1/2\" debería servir para tu gotera, tenés 40 unidades en stock.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "typo-01",
+      "categoria": "typo_y_tilde",
+      "mensaje": "necesito una moladora o disco para cortar hierro",
+      "http_status": 200,
+      "tiempo_total_ms": 12014,
+      "modo_obtenido": "asesoramiento_ferretero",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.2806,
+      "mejor_distancia_topK": 0.2559,
+      "skus_devueltos": [
+        "CON-001",
+        "CON-002",
+        "CON-007",
+        "CON-004",
+        "CON-003"
+      ],
+      "respuesta": "El Disco corte fino metal 115mm de Tyrolit es el producto que necesitas para cortar hierro. Tenés stock de 50 unidades.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "baja-01",
+      "categoria": "baja_logica",
+      "mensaje": "¿Tenés disco desbaste 180mm discontinuo?",
+      "http_status": 200,
+      "tiempo_total_ms": 6949,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": "DESCARTADO_POR_LLM",
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "No encontré un producto exacto para eso en el catálogo disponible.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "no-existe-01",
+      "categoria": "no_existe",
+      "mensaje": "¿Venden heladeras o lavarropas?",
+      "http_status": 200,
+      "tiempo_total_ms": 6994,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": "DESCARTADO_POR_LLM",
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "No encontré un producto exacto para eso en el catálogo disponible.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "edge-01",
+      "categoria": "entrada_rara",
+      "mensaje": "",
+      "http_status": 400,
+      "tiempo_total_ms": 3,
+      "modo_obtenido": null,
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "Debés enviar el campo 'mensaje' como texto no vacío.",
+      "estado": "OK",
+      "observaciones": []
+    }
+  ]
+}

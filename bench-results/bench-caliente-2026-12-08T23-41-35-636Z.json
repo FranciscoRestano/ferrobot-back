@@ -1,0 +1,177 @@
+{
+  "fecha": "2026-12-08T23:41:35.637Z",
+  "etiqueta": "caliente",
+  "base_url": "http://127.0.0.1:3000",
+  "resumen": {
+    "total": 9,
+    "ok": 6,
+    "warn": 1,
+    "fail": 2,
+    "tiempo_promedio_ms": 2116,
+    "tiempo_max_ms": 17197
+  },
+  "resultados": [
+    {
+      "id": "vacio",
+      "categoria": "validacion",
+      "mensaje": "",
+      "http_status": 400,
+      "tiempo_total_ms": 46,
+      "modo_obtenido": null,
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "Debés enviar el campo 'mensaje' como texto no vacío.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "categorias",
+      "categoria": "catalogo",
+      "mensaje": "¿Qué categorías de productos venden?",
+      "http_status": 200,
+      "tiempo_total_ms": 7,
+      "modo_obtenido": "catalogo_resumen",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "Estos son los productos y rubros activos que trabajamos en el local:\n• [Abrasivos y mechas] Discos para amoladora y mechas de taladro (Tyrolit)\n• [Adhesivos y selladores] Adhesivos y selladores (Poxipol / Silicona / Enduido) (Poxipol)\n• [Electricidad] Cable unipolar normalizado IRAM (por metro) (Sica)\n• [Electricidad] Cinta aisladora PVC Tacsa (Tacsa)\n• [Electricidad] Lámpara LED rosca E27 (Sica)\n• [Electricidad] Llave térmica bipolar curva C Sica (Sica)\n• [Electricidad] Tomacorriente y módulo eléctrico Jeluz (Jeluz)\n• [Fijaciones] Clavo cabeza plana punta París (Genérica)\n• [Fijaciones] Remache de hierro para cabo de pala (Genérica)\n• [Fijaciones] Tarugo plástico con tope (Fischer)\n• [Herramientas manuales] Cabo de madera para herramientas (Gherardi)\n• [Herramientas manuales] Destornillador aislado Stanley (Stanley)\n• [Herramientas manuales] Hoja de sierra bimetal Bahco 12 pulgadas (Bahco)\n• [Herramientas manuales] Pala forjada Gherardi con cabo (Gherardi)\n• [Pinturería] Lija en hoja (agua y madera) (Tyrolit)\n• [Pinturería] Pincel y rodillo para pintura (Alba)\n• [Plomería] Cabezal cerámico cuarto de vuelta (FV)\n• [Plomería] Cinta de teflón alta densidad PTFE (Hidro 3)\n• [Plomería] Cuerito de goma para canilla (FV)\n• [Plomería] Flexible mallado acero inoxidable (FV)\n• [Plomería] Flotante con boya para tanque de agua (FV)\n• [Plomería] Llave de paso esférica roscada PVC (Hidro 3)\n• [Plomería] Sellador de roscas Hidro 3 (Hidro 3)\n• [Tornillería] Bulón hexagonal galvanizado con tuerca (Genérica)\n• [Tornillería] Tornillo autoperforante punta mecha (Bulit)\n• [Tornillería] Tornillo T2 punta aguja para durlock (Bulit)",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "clavo-2",
+      "categoria": "selector",
+      "mensaje": "clavo 2 pulgadas",
+      "http_status": 200,
+      "tiempo_total_ms": 567,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.3335,
+      "mejor_distancia_topK": 0.3335,
+      "skus_devueltos": [
+        "CLV-200"
+      ],
+      "respuesta": "Tengo esto que te sirve:\n• Clavo cabeza plana punta París (2\") [CLV-200]: $24.00 — hay 150 en stock.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "clavo-sin-stock",
+      "categoria": "stock",
+      "mensaje": "clavo 3 pulgadas",
+      "http_status": 200,
+      "tiempo_total_ms": 17197,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": "DESCARTADO_POR_LLM",
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "No encontré un producto exacto para eso en el catálogo disponible.",
+      "estado": "FAIL",
+      "observaciones": [
+        "faltan SKUs esperados: CLV-300",
+        "no aclaró que está sin stock"
+      ]
+    },
+    {
+      "id": "tornillo-8x2",
+      "categoria": "selector",
+      "mensaje": "tornillo autoperforante 8 x 2 pulgadas",
+      "http_status": 200,
+      "tiempo_total_ms": 38,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.2688,
+      "mejor_distancia_topK": 0.1851,
+      "skus_devueltos": [
+        "TAP-082",
+        "TAP-081",
+        "TAP-102",
+        "TAP-103",
+        "TAP-124"
+      ],
+      "respuesta": "Tengo estas opciones en el local:\n• Tornillo autoperforante punta mecha (8 × 2\") [TAP-082]: $62.00 — hay 410 en stock.\n• Tornillo autoperforante punta mecha (8 × 1\") [TAP-081]: $45.00 — hay 640 en stock.\n• Tornillo autoperforante punta mecha (10 × 2\") [TAP-102]: $78.00 — hay 88 en stock.\n• Tornillo autoperforante punta mecha (10 × 3\") [TAP-103]: $96.00 — hay 54 en stock.\n• Tornillo autoperforante punta mecha (12 × 4\") [TAP-124]: $148.00 — sin stock por ahora.",
+      "estado": "FAIL",
+      "observaciones": [
+        "aparecieron SKUs excluidos: TAP-081, TAP-102"
+      ]
+    },
+    {
+      "id": "tarugo-8",
+      "categoria": "selector",
+      "mensaje": "tarugo de 8 mm",
+      "http_status": 200,
+      "tiempo_total_ms": 30,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.2292,
+      "mejor_distancia_topK": 0.2292,
+      "skus_devueltos": [
+        "TAR-008"
+      ],
+      "respuesta": "Tengo esto que te sirve:\n• Tarugo plástico con tope (8 mm) [TAR-008]: $20.00 — hay 980 en stock.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "durlock-6x1",
+      "categoria": "selector",
+      "mensaje": "tornillos T2 para durlock 6 x 1 pulgada",
+      "http_status": 200,
+      "tiempo_total_ms": 39,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.1712,
+      "mejor_distancia_topK": 0.1649,
+      "skus_devueltos": [
+        "TT2-610",
+        "TT2-615",
+        "TT2-620"
+      ],
+      "respuesta": "Tengo estas opciones en el local:\n• Tornillo T2 punta aguja para durlock (6 × 1\" (caja x100)) [TT2-610]: $4200.00 — hay 30 en stock.\n• Tornillo T2 punta aguja para durlock (6 × 1 1/2\" (caja x100)) [TT2-615]: $4900.00 — hay 18 en stock.\n• Tornillo T2 punta aguja para durlock (6 × 2\" (caja x100)) [TT2-620]: $5600.00 — hay 8 en stock.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "asesoramiento-colgar",
+      "categoria": "asesoramiento",
+      "mensaje": "necesito colgar un cuadro en la pared, ¿qué me sirve?",
+      "http_status": 200,
+      "tiempo_total_ms": 650,
+      "modo_obtenido": "asesoramiento_ferretero",
+      "guardrail_obtenido": null,
+      "peor_distancia_topK": 0.399,
+      "mejor_distancia_topK": 0.3902,
+      "skus_devueltos": [
+        "TAR-006",
+        "PAL-006",
+        "PLO-001",
+        "CON-003",
+        "PAL-005"
+      ],
+      "respuesta": "Podés usar el tarugo plástico con tope de Fischer (6 mm) para colgar el cuadro; tenés 1240 unidades en stock.",
+      "estado": "OK",
+      "observaciones": []
+    },
+    {
+      "id": "sin-coincidencias",
+      "categoria": "guardrail",
+      "mensaje": "¿venden motosierras a explosión?",
+      "http_status": 200,
+      "tiempo_total_ms": 474,
+      "modo_obtenido": "selector_sku",
+      "guardrail_obtenido": "DESCARTADO_POR_LLM",
+      "peor_distancia_topK": null,
+      "mejor_distancia_topK": null,
+      "skus_devueltos": [],
+      "respuesta": "No encontré un producto exacto para eso en el catálogo disponible.",
+      "estado": "WARN",
+      "observaciones": [
+        "guardrail=DESCARTADO_POR_LLM (esperado SIN_COINCIDENCIAS)"
+      ]
+    }
+  ]
+}
