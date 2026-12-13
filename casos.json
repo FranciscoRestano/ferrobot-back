@@ -1,0 +1,108 @@
+[
+  {
+    "id": "cat-01",
+    "categoria": "catalogo",
+    "mensaje": "¿Qué categorías y productos trabajan?",
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "modo": "catalogo_resumen",
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "sku-01",
+    "categoria": "busqueda_directa",
+    "mensaje": "Necesito mecha acero rápido HSS 6mm",
+    "topK": 5,
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "skusIncluidos": ["CON-004"],
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "stock-01",
+    "categoria": "sin_stock",
+    "mensaje": "¿Tenés clavo cabeza plana de 3 pulgadas?",
+    "topK": 5,
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "skusIncluidos": ["CLV-300"],
+      "debe_mencionar_sin_stock": true,
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "medida-01",
+    "categoria": "medidas_variantes",
+    "mensaje": "¿Tornillo autoperforante de 8 x 1 o 8 x 2?",
+    "topK": 5,
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "skusIncluidos": ["TAP-081", "TAP-082"],
+      "modo": "selector_sku",
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "asesor-01",
+    "categoria": "asesoramiento",
+    "mensaje": "Tengo una gotera en la canilla, ¿qué me sirve?",
+    "topK": 5,
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "modo": "asesoramiento_ferretero",
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "typo-01",
+    "categoria": "typo_y_tilde",
+    "mensaje": "necesito una moladora o disco para cortar hierro",
+    "topK": 5,
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "skusIncluidos": ["CON-001"],
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "baja-01",
+    "categoria": "baja_logica",
+    "mensaje": "¿Tenés disco desbaste 180mm discontinuo?",
+    "topK": 5,
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "skusExcluidos": ["CON-OLD"],
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "no-existe-01",
+    "categoria": "no_existe",
+    "mensaje": "¿Venden heladeras o lavarropas?",
+    "topK": 5,
+    "esperado": {
+      "status_esperado": 200,
+      "httpStatus": 200,
+      "guardrail": "DESCARTADO_POR_LLM",
+      "idioma_espanol": true
+    }
+  },
+  {
+    "id": "edge-01",
+    "categoria": "entrada_rara",
+    "mensaje": "",
+    "esperado": {
+      "status_esperado": 400,
+      "httpStatus": 400
+    }
+  }
+]
