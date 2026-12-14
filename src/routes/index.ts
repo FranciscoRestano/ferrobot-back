@@ -1,6 +1,30 @@
 import { Router } from "express";
+import { alertasRouter } from "../modules/alertas";
+import { auditoriaRouter } from "../modules/auditoria";
+import { authRouter } from "../modules/auth";
+import { backupsRouter } from "../modules/backups";
+import { catalogoRouter } from "../modules/catalogo";
 import { agentRouter } from "../modules/ferreteria-agent/agent.routes";
+import { notificacionesRouter } from "../modules/notificaciones";
+import { proveedoresRouter } from "../modules/proveedores";
+import { reglasRouter } from "../modules/reglas-negocio";
+import { reportesRouter } from "../modules/reportes";
+import { stockRouter } from "../modules/stock";
+import { usuariosRouter } from "../modules/usuarios";
+import { ventasRouter } from "../modules/ventas";
 
 export const apiRouter = Router();
 
 apiRouter.use(agentRouter);
+apiRouter.use(authRouter);
+apiRouter.use(auditoriaRouter);
+apiRouter.use(usuariosRouter);
+apiRouter.use(catalogoRouter);
+apiRouter.use(proveedoresRouter);
+apiRouter.use(ventasRouter);
+apiRouter.use(stockRouter);
+apiRouter.use(alertasRouter);
+apiRouter.use(reportesRouter);
+apiRouter.use(backupsRouter);
+apiRouter.use(reglasRouter);
+apiRouter.use(notificacionesRouter);

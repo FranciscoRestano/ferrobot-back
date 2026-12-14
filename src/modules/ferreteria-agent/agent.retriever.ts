@@ -64,6 +64,11 @@ export function obtenerCantidadCache(): number {
   return vectorCache.length;
 }
 
+export function invalidarCacheVectores(): void {
+  vectorCache = [];
+  vectorCacheUpdatedAt = 0;
+}
+
 export async function cargarCacheVectores(
   force = false
 ): Promise<VectorCacheItem[]> {

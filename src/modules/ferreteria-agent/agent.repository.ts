@@ -1,5 +1,4 @@
-import mysql, { type Pool } from "mysql2/promise";
-import { config } from "./agent.config";
+import { pingDb, pool } from "../../db/pool";
 import type {
   CatalogoResumenRow,
   FilaVectorial,
@@ -7,32 +6,7 @@ import type {
   VarianteConocimientoRow,
 } from "./agent.types";
 
-export interface OpcionesPool {
-  host: string;
-  port: number;
-  user: string;
-  password: string;
-  database: string;
-}
-
-export function crearPool(opciones: OpcionesPool = config.db): Pool {
-  return mysql.createPool({
-    host: opciones.host,
-    port: opciones.port,
-    user: opciones.user,
-    password: opciones.password,
-    database: opciones.database,
-    waitForConnections: true,
-    connectionLimit: config.db.connectionLimit,
-  });
-}
-
-// Pool compartido por el agente y por los scripts.
-export const pool: Pool = crearPool();
-
-export async function pingDb(): Promise<void> {
-  await pool.query("SELECT 1");
-}
+export { pingDb, pool };
 
 export async function cargarFilasVectoriales(): Promise<FilaVectorial[]> {
   const [rows] = await pool.query(`

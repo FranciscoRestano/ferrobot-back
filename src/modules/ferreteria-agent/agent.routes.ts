@@ -1,6 +1,13 @@
-import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
+import { Router } from "express";
+import { z } from "zod";
+import { requireAuth, requireRole } from "../../middlewares/auth";
+import { aiRateLimiter } from "../../middlewares/rate-limit";
+import { validateRequest } from "../../middlewares/validate-request";
+import { asyncHandler } from "../../shared/async-handler";
+import { MENSAJE_CONSULTA_INVALIDA } from "../../shared/errors";
 import {
   consultarAgente,
+  obtenerEstadoAsistente,
   obtenerVariantesAgente,
   refrescarCacheAgente,
   verificarSaludAgente,
@@ -9,13 +16,10 @@ import type { ConsultaAgenteInput } from "./agent.types";
 
 // Adaptador HTTP fino: traduce request/response y delega en la fachada del agente.
 
-function asyncHandler(
-  fn: (req: Request, res: Response, next: NextFunction) => Promise<void>
-): RequestHandler {
-  return (req, res, next) => {
-    fn(req, res, next).catch(next);
-  };
-}
+const chatBodySchema = z.object({
+  mensaje: z.string().trim().min(1).max(500),
+  topK: z.number().int().min(1).max(10).optional(),
+});
 
 export const agentRouter = Router();
 
@@ -28,7 +32,26 @@ agentRouter.get(
 );
 
 agentRouter.get(
+  "/api/assistant/status",
+  requireAuth,
+  asyncHandler(async (_req, res) => {
+    const status = await obtenerEstadoAsistente();
+    res.json({
+      provider: status.provider,
+      groq_configured: status.groqConfigured,
+      groq_in_cooldown: status.groqInCooldown,
+      ollama_reachable: status.ollamaReachable,
+      groq_model: status.groqModel,
+      ollama_model: status.ollamaModel,
+      embed_model: status.embedModel,
+      cached_vectors: status.cachedVectors,
+    });
+  })
+);
+
+agentRouter.get(
   "/api/variantes",
+  requireAuth,
   asyncHandler(async (_req, res) => {
     res.json(await obtenerVariantesAgente());
   })
@@ -36,6 +59,8 @@ agentRouter.get(
 
 agentRouter.post(
   "/api/cache/refresh",
+  requireAuth,
+  requireRole("ADMIN"),
   asyncHandler(async (_req, res) => {
     const cachedVectors = await refrescarCacheAgente();
     res.json({ ok: true, cached_vectors: cachedVectors });
@@ -44,15 +69,14 @@ agentRouter.post(
 
 agentRouter.post(
   "/api/chat",
+  requireAuth,
+  aiRateLimiter,
+  validateRequest({
+    body: chatBodySchema,
+    customErrorMessage: MENSAJE_CONSULTA_INVALIDA,
+  }),
   asyncHandler(async (req, res) => {
-    const body = (req.body ?? {}) as Partial<ConsultaAgenteInput>;
-
-    // La validación real (texto no vacío) vive en consultarAgente.
-    const input: ConsultaAgenteInput = {
-      mensaje: body.mensaje as string,
-      ...(typeof body.topK === "number" ? { topK: body.topK } : {}),
-    };
-
-    res.json(await consultarAgente(input));
+    const body = req.body as ConsultaAgenteInput;
+    res.json(await consultarAgente(body));
   })
 );

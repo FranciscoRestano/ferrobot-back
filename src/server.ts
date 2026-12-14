@@ -1,8 +1,21 @@
+import type { Server } from "node:http";
 import { app } from "./app";
 import { env } from "./config/env";
+import { closePool } from "./db/pool";
+import { asegurarTablaAuditoria } from "./modules/auditoria";
 import { refrescarCacheAgente } from "./modules/ferreteria-agent";
+import { asegurarTablasNotificaciones } from "./modules/notificaciones";
+
+let httpServer: Server | null = null;
 
 async function iniciar(): Promise<void> {
+  try {
+    await asegurarTablaAuditoria();
+    await asegurarTablasNotificaciones();
+  } catch (err) {
+    console.warn(`[DB] No se pudieron verificar tablas auxiliares: ${String(err)}`);
+  }
+
   try {
     const cachedVectors = await refrescarCacheAgente();
     console.log(`[Cache] Precarga inicial: ${cachedVectors} vectores.`);
@@ -12,10 +25,31 @@ async function iniciar(): Promise<void> {
     );
   }
 
-  app.listen(env.port, env.host, () => {
-    console.log(`[API] Escuchando en http://${env.host}:${env.port}`);
+  httpServer = app.listen(env.port, env.host, () => {
+    console.log(
+      `[API] Escuchando en http://${env.host}:${env.port} (${env.nodeEnv})`
+    );
   });
 }
+
+async function apagar(signal: string): Promise<void> {
+  console.log(`[API] Señal ${signal} recibida. Cerrando servidor...`);
+  if (httpServer) {
+    await new Promise<void>((resolve) => {
+      httpServer?.close(() => resolve());
+    });
+  }
+  await closePool();
+  process.exit(0);
+}
+
+process.on("SIGINT", () => {
+  void apagar("SIGINT");
+});
+
+process.on("SIGTERM", () => {
+  void apagar("SIGTERM");
+});
 
 iniciar().catch((err) => {
   console.error("Error fatal al iniciar el servidor:", err);

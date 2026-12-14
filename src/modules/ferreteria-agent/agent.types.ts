@@ -11,7 +11,10 @@ export type ModoAgente =
   | "asesoramiento_ferretero"
   | "selector_sku";
 
-export type GuardrailAgente = "SIN_COINCIDENCIAS" | "DESCARTADO_POR_LLM";
+export type GuardrailAgente =
+  | "SIN_COINCIDENCIAS"
+  | "DESCARTADO_POR_LLM"
+  | "FUERA_DE_ALCANCE";
 
 export interface ProductoAgente {
   id_producto: number;

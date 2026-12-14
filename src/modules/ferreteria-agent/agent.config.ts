@@ -1,5 +1,5 @@
 import path from "node:path";
-import { PROJECT_ROOT } from "../../config/env";
+import { env, PROJECT_ROOT } from "../../config/env";
 import type { ChatCallOptions } from "./agent.types";
 
 // PROJECT_ROOT apunta a backend/ y src/config/env.ts ya cargó el .env una sola vez.
@@ -39,6 +39,7 @@ export const config = {
     apiKey: (process.env.GROQ_API_KEY || "").trim(),
     chatModel: process.env.GROQ_CHAT_MODEL || "openai/gpt-oss-20b",
     timeoutMs: numero(process.env.GROQ_TIMEOUT_MS, 4500),
+    rateLimitPerMin: env.rateLimit.groqPerMin,
   },
   bench: {
     baseUrl: process.env.API_URL || "http://127.0.0.1:3000",
@@ -61,6 +62,7 @@ export const MODOS = {
 export const GUARDRAILS = {
   sinCoincidencias: "SIN_COINCIDENCIAS",
   descartadoPorLlm: "DESCARTADO_POR_LLM",
+  fueraDeAlcance: "FUERA_DE_ALCANCE",
 } as const;
 
 export const PROMPTS = {

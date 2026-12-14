@@ -7,6 +7,88 @@ import type {
   OllamaEmbeddingResponse,
 } from "./agent.types";
 
+// ---------------------------------------------------------------------------
+// Rate limiter en memoria y circuit-breaker para la API de Groq
+// ---------------------------------------------------------------------------
+
+const GROQ_WINDOW_MS = 60_000;
+const GROQ_COOLDOWN_MS = 60_000;
+
+let groqCallTimestamps: number[] = [];
+let groqCooldownUntil = 0;
+
+function puedeUsarGroq(): { allowed: boolean; reason?: string } {
+  if (!config.groq.apiKey) {
+    return { allowed: false, reason: "GROQ_API_KEY no configurada" };
+  }
+
+  const now = Date.now();
+  if (now < groqCooldownUntil) {
+    const secs = Math.ceil((groqCooldownUntil - now) / 1000);
+    return {
+      allowed: false,
+      reason: `Groq en cooldown tras 429/límite (${secs}s restantes)`,
+    };
+  }
+
+  groqCallTimestamps = groqCallTimestamps.filter(
+    (ts) => now - ts < GROQ_WINDOW_MS
+  );
+  if (groqCallTimestamps.length >= config.groq.rateLimitPerMin) {
+    return {
+      allowed: false,
+      reason: `Cuota interna de Groq alcanzada (${config.groq.rateLimitPerMin}/min)`,
+    };
+  }
+
+  groqCallTimestamps.push(now);
+  return { allowed: true };
+}
+
+export interface EstadoProveedorIA {
+  provider: "groq" | "ollama" | "offline";
+  groqConfigured: boolean;
+  groqInCooldown: boolean;
+  ollamaReachable: boolean;
+  groqModel: string;
+  ollamaModel: string;
+  embedModel: string;
+}
+
+export async function obtenerEstadoProveedorIA(): Promise<EstadoProveedorIA> {
+  const now = Date.now();
+  const groqConfigured = config.groq.apiKey.length > 0;
+  const groqInCooldown = now < groqCooldownUntil;
+
+  let ollamaReachable = false;
+  try {
+    const res = await fetch(`${config.ollama.url}/api/tags`, {
+      method: "GET",
+      signal: AbortSignal.timeout(1500),
+    });
+    ollamaReachable = res.ok;
+  } catch {
+    ollamaReachable = false;
+  }
+
+  const provider: EstadoProveedorIA["provider"] =
+    groqConfigured && !groqInCooldown
+      ? "groq"
+      : ollamaReachable
+        ? "ollama"
+        : "offline";
+
+  return {
+    provider,
+    groqConfigured,
+    groqInCooldown,
+    ollamaReachable,
+    groqModel: config.groq.chatModel,
+    ollamaModel: config.ollama.chatModel,
+    embedModel: config.ollama.embedModel,
+  };
+}
+
 export function limpiarTextoRespuesta(texto: string): string {
   return texto
     .replace(/[\u3000-\u9fff\uf900-\ufaff]/g, "")
@@ -39,6 +121,9 @@ async function chatConGroq(
   });
 
   if (!res.ok) {
+    if (res.status === 429) {
+      groqCooldownUntil = Date.now() + GROQ_COOLDOWN_MS;
+    }
     const errText = await res.text();
     throw new Error(`Groq HTTP ${res.status}: ${errText.slice(0, 180)}`);
   }
@@ -102,13 +187,18 @@ async function ejecutarChatConFallback(
   messages: ChatMessage[],
   opts: ChatCallOptions
 ): Promise<string> {
-  if (config.groq.apiKey) {
+  const groqCheck = puedeUsarGroq();
+  if (groqCheck.allowed) {
     try {
       return await chatConGroq(messages, opts);
     } catch (err) {
       const motivo = err instanceof Error ? err.message : String(err);
-      console.warn(`[LLM Fallback] Groq no disponible (${motivo}). Pasando a Ollama...`);
+      console.warn(
+        `[LLM Fallback] Groq no disponible (${motivo}). Pasando a Ollama...`
+      );
     }
+  } else if (config.groq.apiKey && groqCheck.reason) {
+    console.warn(`[LLM Fallback] ${groqCheck.reason}. Pasando a Ollama...`);
   }
 
   return await chatConOllama(messages, opts);
@@ -166,7 +256,10 @@ export async function seleccionarSkus(
       { role: "system", content: PROMPTS.selectorSkus.system },
       {
         role: "user",
-        content: PROMPTS.selectorSkus.buildUser(candidatosTexto, preguntaUsuario),
+        content: PROMPTS.selectorSkus.buildUser(
+          candidatosTexto,
+          preguntaUsuario
+        ),
       },
     ],
     PROMPTS.selectorSkus.options

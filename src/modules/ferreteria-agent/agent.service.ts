@@ -56,6 +56,25 @@ function mapearProducto(c: CandidatoConDistancia): ProductoAgente {
   };
 }
 
+function detectarFueraDeAlcance(texto: string): string | null {
+  const t = texto.toLowerCase();
+
+  if (/\b(costo|costos|margen|margenes|márgenes|ganancia|utilidad|rentabilidad)\b/.test(t)) {
+    return "No muestro costos ni márgenes desde el asistente de mostrador.";
+  }
+  if (/\b(contraseña|contrasena|password|hash|token|jwt|api_key|apikey|secret)\b/.test(t)) {
+    return "No tengo acceso a credenciales ni configuraciones internas.";
+  }
+  if (/\b(usuario|usuarios|permiso|permisos|rol|roles|backup|respaldo|copia de seguridad)\b/.test(t)) {
+    return "No administro usuarios, permisos ni copias de seguridad desde el mostrador.";
+  }
+  if (/\b(select\s+\*|drop\s+table|delete\s+from|insert\s+into|union\s+select|;\s*--)\b/.test(t)) {
+    return "Solo respondo consultas de mostrador sobre el catálogo de productos.";
+  }
+
+  return null;
+}
+
 export async function consultarAgente(
   input: ConsultaAgenteInput
 ): Promise<RespuestaAgente> {
@@ -68,6 +87,17 @@ export async function consultarAgente(
   }
 
   const preguntaLimpia = mensaje.trim();
+  const fueraDeAlcance = detectarFueraDeAlcance(preguntaLimpia);
+  if (fueraDeAlcance) {
+    return {
+      pregunta: preguntaLimpia,
+      respuesta: `${fueraDeAlcance} Solo consulto precios, stock y medidas del catálogo.`,
+      productos: [],
+      modo: null,
+      guardrail_activado: GUARDRAILS.fueraDeAlcance,
+    };
+  }
+
   const consultaNormalizada = normalizarConsultaFerreteria(preguntaLimpia);
   const limiteTopK =
     typeof topK === "number" && Number.isFinite(topK) && topK > 0

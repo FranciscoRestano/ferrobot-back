@@ -214,6 +214,32 @@ function evaluarCaso(
   return { estado: "OK", observaciones: [] };
 }
 
+async function obtenerTokenBench(): Promise<string | null> {
+  if (process.env.BENCH_TOKEN?.trim()) {
+    return process.env.BENCH_TOKEN.trim();
+  }
+
+  const identifier = process.env.BENCH_USERNAME?.trim();
+  const password = process.env.BENCH_PASSWORD;
+  if (!identifier || !password) {
+    return null;
+  }
+
+  const res = await fetch(`${BASE_URL}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ identifier, password }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    throw new Error(`No se pudo autenticar para el benchmark (HTTP ${res.status})`);
+  }
+
+  const data = (await res.json()) as { token?: string };
+  return data.token ?? null;
+}
+
 async function main(): Promise<void> {
   if (!fs.existsSync(CASOS_PATH)) {
     console.error(
@@ -222,6 +248,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  const token = await obtenerTokenBench();
   const etiquetaCorrida = process.argv[2] || "manual";
   const casos = JSON.parse(
     fs.readFileSync(CASOS_PATH, "utf-8")
@@ -238,9 +265,16 @@ async function main(): Promise<void> {
     let body: ChatApiResponse = {};
 
     try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
       const res = await fetch(`${BASE_URL}/api/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           mensaje: caso.mensaje,
           ...(caso.topK !== undefined ? { topK: caso.topK } : {}),
