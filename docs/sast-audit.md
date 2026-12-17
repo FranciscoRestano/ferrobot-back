@@ -37,6 +37,14 @@ Alcance: código fuente completo en `src/`, configuración Express/JWT/CORS, con
    - *Riesgo*: `GET /api/variantes/:id` solo validaba `v.activo === 1` pero no el estado activo del producto/categoría/marca padre.
    - *Fix*: `obtenerVariantePorIdRepo` y `obtenerVariantePorId` ahora verifican el estado activo completo para roles no administradores.
 
+6. **Endurecimiento adicional aplicado (2026-12-16)**
+   - **Anti-caché en mostrador compartido**: `Cache-Control: no-store` + `etag: false` en `/api/*` para impedir que datos `ADMIN` (como costos) queden en caché HTTP del navegador compartido.
+   - **Timeouts HTTP acotados**: `headersTimeout` (15 s), `keepAliveTimeout` (5 s) y `requestTimeout` (130 s) en `src/server.ts`.
+   - **Anti fuerza bruta por cuenta + recuperación de clave segura**: bloqueo temporal por `identifier` complementario al rate limit por IP, y tokens de recuperación de un solo uso con expiración (30 min, almacenados como `SHA-256` en `password_reset_tokens` y consumidos con bloqueo `FOR UPDATE`).
+   - **Backups cifrados (AES-256-GCM) y con configuración**: soporte `?format=enc` con derivación `scrypt` + `AES-256-GCM` y restauración transaccional verificada por authTag; `.gitignore` corregido (`/backups/` + `!/database/*.sql`) para versionar `src/modules/backups/` y `/database/`.
+   - **Auditoría completa y detección de actividad anómala**: trazabilidad extendida a catálogo, proveedores, alertas y reglas IA, y alertas automáticas en `/api/auditoria/resumen` (logins fallidos reiterados, accesos 403, ventas fuera de horario comercial y ajustes manuales de stock).
+   - **Exportación Excel con logo segura**: `src/shared/excel.ts` combina neutralización de Formula Injection con escape HTML estricto.
+
 ## 3. Dependencias (`npm audit --omit=dev`)
 
 - Se detectó 1 aviso `high` en `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`: consumo excesivo de memoria con colecciones muy grandes).

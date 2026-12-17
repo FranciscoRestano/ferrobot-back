@@ -29,7 +29,8 @@ API REST del sistema de gestión de inventario, Punto de Venta (POS) y asistente
 
 ## Seguridad implementada
 
-- **Autenticación JWT (`HS256`) + cookie `HttpOnly`**: soporta `Authorization: Bearer <token>` y cookie `ferrobot_session` (`SameSite=Lax`, `Secure` en producción). Verifica en BD que el usuario siga activo (`activo = 1`).
+- **Autenticación JWT (`HS256`) + cookie `HttpOnly`**: soporta `Authorization: Bearer <token>` y cookie `ferrobot_session` (`SameSite=Lax`, `Secure` en producción). Verifica en BD que el usuario siga activo (`activo = 1`), incluye bloqueo temporal anti fuerza bruta por cuenta/IP y tokens de recuperación de contraseña de un solo uso con vencimiento (SHA-256 en MySQL).
+- **Anti-caché y timeouts HTTP**: todas las rutas `/api/*` envían `Cache-Control: no-store` (`etag` deshabilitado) para evitar fugas entre sesiones `ADMIN` y `VENDEDOR` en la misma PC de mostrador, junto con timeouts acotados en el servidor HTTP.
 - **RBAC estricto en servidor (`ADMIN` vs `VENDEDOR`)**:
   - `VENDEDOR` nunca recibe `costo` ni `margen` en `/api/catalogo`, `/api/productos` o `/api/variantes/:id` (D-28).
   - `VENDEDOR` solo lista/consulta sus propias ventas en `/api/ventas`.
@@ -47,8 +48,8 @@ API REST del sistema de gestión de inventario, Punto de Venta (POS) y asistente
 | Auth | `POST /api/auth/login` | Público (rate-limited) | Login por username o email |
 | Auth | `POST /api/auth/logout` | Público | Cierra cookie de sesión |
 | Auth | `GET /api/auth/me` | Autenticado | Usuario actual |
-| Auth | `POST /api/auth/change-password` | Autenticado | Cambio de contraseña propia |
-| Usuarios | `GET/POST/PATCH /api/usuarios` | `ADMIN` | ABM de usuarios y reset de clave |
+| Auth | `POST /api/auth/change-password`, `POST /api/auth/reset-password` | Auth / Público (rate-limited) | Cambio de clave propia y recuperación con código temporal de un solo uso |
+| Usuarios | `GET/POST/PATCH /api/usuarios`, `POST /api/usuarios/:id/reset-token` | `ADMIN` | ABM de usuarios, reset directo y generación de código de recuperación (30 min) |
 | Catálogo | `GET /api/catalogo` | Autenticado | Categorías, marcas, productos y variantes (sin `cost` para `VENDEDOR`) |
 | Catálogo | `GET/POST/PATCH/DELETE /api/categorias`, `/api/marcas`, `/api/productos`, `/api/variantes` | Lectura auth / Escritura `ADMIN` | ABM con baja lógica |
 | Proveedores | `GET/POST/PATCH/DELETE /api/proveedores` | `ADMIN` | Gestión de proveedores |
@@ -60,9 +61,10 @@ API REST del sistema de gestión de inventario, Punto de Venta (POS) y asistente
 | Stock | `GET/POST /api/stock/movimientos` | `ADMIN` | Ingresos, egresos y ajustes |
 | Alertas | `GET /api/alertas`, `PATCH /api/alertas/:id/atender` | `ADMIN` | Alertas de stock mínimo |
 | Reportes | `GET /api/dashboard` | `ADMIN` | KPIs consolidados |
-| Reportes | `GET /api/reportes/ventas`, `/reposicion`, `/inventario-valorado` | `ADMIN` | JSON o CSV (`?format=csv`) |
-| Backups | `GET/POST /api/backups`, `GET /:filename/download`, `POST /:filename/restore`, `DELETE /:filename` | `ADMIN` | Respaldos lógicos JSON/SQL fuera de rutas públicas y restauración transaccional |
-| Auditoría | `GET /api/auditoria`, `GET /api/auditoria/resumen` | `ADMIN` | Logs persistidos en MySQL (`auditoria_logs`): logins, accesos denegados, ventas, stock y backups (JSON o `?format=csv`) |
+| Reportes | `GET /api/reportes/ventas`, `/reposicion`, `/inventario-valorado` | `ADMIN` | JSON, CSV (`?format=csv`) o Excel con logo (`?format=xls`) |
+| Backups | `GET/POST /api/backups`, `GET /:filename/download`, `POST /:filename/restore`, `DELETE /:filename` | `ADMIN` | Respaldos de BD + configuración en JSON, SQL o cifrado AES-256-GCM (`.enc`) fuera de rutas públicas y restauración transaccional |
+| Auditoría | `GET /api/auditoria`, `GET /api/auditoria/resumen` | `ADMIN` | Logs persistidos en MySQL (`auditoria_logs`) + alertas automáticas de actividad sospechosa (JSON o `?format=csv`) |
+| Ayuda | `GET /api/ayuda` | Autenticado | Guía funcional integrada y atajos de teclado filtrados según el rol (`VENDEDOR` / `ADMIN`) |
 | Notificaciones | `POST /api/notificaciones`, `GET /enviadas`, `DELETE /:id` / `GET /mias`, `POST /:id/leer` | `ADMIN` / Autenticado | Comunicados internos globales o por empleado con confirmación de lectura y control BOLA |
 | Reglas IA | `GET/POST/PATCH/DELETE /api/reglas-negocio` | `ADMIN` | Sinónimos, jerga y reglas |
 | Asistente | `POST /api/chat`, `GET /api/assistant/status`, `GET /api/variantes`, `POST /api/cache/refresh` | Auth / `ADMIN` refresh | RAG Groq + Ollama |

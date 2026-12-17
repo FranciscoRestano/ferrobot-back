@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validateRequest } from "../../middlewares/validate-request";
 import { asyncHandler } from "../../shared/async-handler";
+import { registrarAuditoria } from "../auditoria";
 import {
   alertaIdParamSchema,
   listarAlertasQuerySchema,
@@ -25,6 +26,18 @@ alertasRouter.patch(
   validateRequest({ params: alertaIdParamSchema }),
   asyncHandler(async (req, res) => {
     const { id } = req.params as unknown as { id: number };
-    res.json(await atenderAlerta(id, req.user!));
+    const alerta = await atenderAlerta(id, req.user!);
+    void registrarAuditoria({
+      usuarioId: req.user!.id,
+      username: req.user!.username,
+      rol: req.user!.rol,
+      accion: "ALERTA_ATENDER",
+      entidad: "alerta_stock",
+      entidadId: alerta.sku,
+      resultado: "OK",
+      ip: req.ip ?? null,
+      detalle: `Alerta #${id} atendida (stock=${alerta.currentStock}, min=${alerta.minStock})`,
+    });
+    res.json(alerta);
   })
 );

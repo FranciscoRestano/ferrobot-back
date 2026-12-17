@@ -1,5 +1,15 @@
-import { pingDb, listarVariantes } from "./agent.repository";
-import { obtenerEstadoProveedorIA, type EstadoProveedorIA } from "./agent.llm";
+import { config } from "./agent.config";
+import {
+  guardarEmbedding,
+  listarVariantes,
+  obtenerVarianteParaConocimientoPorId,
+  pingDb,
+} from "./agent.repository";
+import {
+  generarEmbedding,
+  obtenerEstadoProveedorIA,
+  type EstadoProveedorIA,
+} from "./agent.llm";
 import {
   cargarCacheVectores,
   invalidarCacheVectores,
@@ -30,6 +40,46 @@ export type { EstadoProveedorIA };
  */
 export function invalidarCacheAgente(): void {
   invalidarCacheVectores();
+}
+
+/**
+ * Genera y persiste el embedding actualizado de una variante activa en segundo plano
+ * para que los productos nuevos o editados sean visibles inmediatamente para Ferrobot.
+ */
+export async function sincronizarEmbeddingVariante(
+  varianteId: number
+): Promise<void> {
+  invalidarCacheVectores();
+
+  try {
+    const item = await obtenerVarianteParaConocimientoPorId(varianteId);
+    if (!item) {
+      return;
+    }
+
+    const textoContexto = [
+      `${item.sku} | ${item.nombre_producto} — ${item.atributo}`,
+      `Marca: ${item.marca}`,
+      `Categoría: ${item.categoria}`,
+      `Ubicación: ${item.ubicacion}`,
+      `Palabras clave: ${item.tags_busqueda}`,
+      `Descripción: ${item.descripcion_ia || item.descripcion || ""}`,
+    ].join(" | ");
+
+    const vector = await generarEmbedding(textoContexto);
+    await guardarEmbedding(
+      item.variante_id,
+      textoContexto,
+      JSON.stringify(vector),
+      config.ollama.embedModel
+    );
+    invalidarCacheVectores();
+  } catch (err) {
+    console.warn(
+      `[VectorSync] No se pudo sincronizar el embedding de la variante #${varianteId}:`,
+      err instanceof Error ? err.message : String(err)
+    );
+  }
 }
 
 /**

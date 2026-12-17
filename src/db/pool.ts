@@ -12,6 +12,7 @@ export const pool: Pool = mysql.createPool({
   namedPlaceholders: false,
   decimalNumbers: false,
   charset: "utf8mb4",
+  allowPublicKeyRetrieval: env.db.allowPublicKeyRetrieval,
 });
 
 export async function pingDb(): Promise<void> {

@@ -1,6 +1,9 @@
 import { withTransaction } from "../../db/pool";
 import { NotFoundError } from "../../shared/errors";
-import { invalidarCacheAgente } from "../ferreteria-agent";
+import {
+  invalidarCacheAgente,
+  sincronizarEmbeddingVariante,
+} from "../ferreteria-agent";
 import {
   actualizarCategoriaRepo,
   actualizarMarcaRepo,
@@ -325,7 +328,11 @@ export async function crearProducto(
   });
 
   invalidarCacheAgente();
-  return obtenerProductoPorId(productoId, true);
+  const created = await obtenerProductoPorId(productoId, true);
+  for (const variant of created.variants) {
+    void sincronizarEmbeddingVariante(variant.id);
+  }
+  return created;
 }
 
 export async function actualizarProducto(
@@ -338,7 +345,11 @@ export async function actualizarProducto(
   await actualizarProductoRepo(id, input);
   invalidarCacheAgente();
 
-  return obtenerProductoPorId(id, true);
+  const updated = await obtenerProductoPorId(id, true);
+  for (const variant of updated.variants) {
+    void sincronizarEmbeddingVariante(variant.id);
+  }
+  return updated;
 }
 
 export async function eliminarProducto(id: number): Promise<void> {
@@ -397,6 +408,7 @@ export async function crearVariante(
   });
 
   invalidarCacheAgente();
+  void sincronizarEmbeddingVariante(varianteId);
   return obtenerVariantePorId(varianteId, true);
 }
 
@@ -425,6 +437,7 @@ export async function actualizarVariante(
   });
 
   invalidarCacheAgente();
+  void sincronizarEmbeddingVariante(id);
   return obtenerVariantePorId(id, true);
 }
 

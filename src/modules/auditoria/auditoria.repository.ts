@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2/promise";
+import { env } from "../../config/env";
 import { pool } from "../../db/pool";
 
 export type ResultadoAuditoria = "OK" | "ERROR" | "DENEGADO";
@@ -23,6 +24,11 @@ export interface AuditoriaResumenRow extends RowDataPacket {
   accesos_denegados_24h: number;
   ventas_registradas_24h: number;
   ventas_anuladas_24h: number;
+}
+
+export interface ActividadAnomalaRow extends RowDataPacket {
+  ajustes_stock_24h: number;
+  ventas_fuera_horario_24h: number;
 }
 
 const CREATE_AUDITORIA_TABLE_SQL = `
@@ -151,6 +157,7 @@ export async function listarAuditoriaRepo(filtros: {
 
 export async function obtenerResumenAuditoriaRepo(): Promise<{
   kpis: AuditoriaResumenRow;
+  anomalias: ActividadAnomalaRow;
   ultimosEventos: AuditoriaLogRow[];
 }> {
   await asegurarTablaAuditoria();
@@ -166,6 +173,20 @@ export async function obtenerResumenAuditoriaRepo(): Promise<{
      WHERE fecha >= DATE_SUB(NOW(), INTERVAL 24 HOUR)`
   );
 
+  const [anomaliaRows] = await pool.query<ActividadAnomalaRow[]>(
+    `SELECT
+       (SELECT COUNT(*)
+        FROM movimientos_stock
+        WHERE tipo = 'AJUSTE'
+          AND fecha >= DATE_SUB(NOW(), INTERVAL 24 HOUR)) AS ajustes_stock_24h,
+       (SELECT COUNT(*)
+        FROM ventas
+        WHERE estado = 'CONFIRMADA'
+          AND fecha >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+          AND (HOUR(fecha) < ? OR HOUR(fecha) >= ?)) AS ventas_fuera_horario_24h`,
+    [env.security.businessHoursStart, env.security.businessHoursEnd]
+  );
+
   const [ultimosEventos] = await pool.query<AuditoriaLogRow[]>(
     `SELECT id, fecha, usuario_id, username, rol, accion, entidad, entidad_id, resultado, ip, detalle
      FROM auditoria_logs
@@ -173,5 +194,9 @@ export async function obtenerResumenAuditoriaRepo(): Promise<{
      LIMIT 10`
   );
 
-  return { kpis: kpiRows[0]!, ultimosEventos };
+  return {
+    kpis: kpiRows[0]!,
+    anomalias: anomaliaRows[0]!,
+    ultimosEventos,
+  };
 }

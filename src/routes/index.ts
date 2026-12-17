@@ -2,6 +2,7 @@ import { Router } from "express";
 import { alertasRouter } from "../modules/alertas";
 import { auditoriaRouter } from "../modules/auditoria";
 import { authRouter } from "../modules/auth";
+import { ayudaRouter } from "../modules/ayuda";
 import { backupsRouter } from "../modules/backups";
 import { catalogoRouter } from "../modules/catalogo";
 import { agentRouter } from "../modules/ferreteria-agent/agent.routes";
@@ -17,6 +18,7 @@ export const apiRouter = Router();
 
 apiRouter.use(agentRouter);
 apiRouter.use(authRouter);
+apiRouter.use(ayudaRouter);
 apiRouter.use(auditoriaRouter);
 apiRouter.use(usuariosRouter);
 apiRouter.use(catalogoRouter);

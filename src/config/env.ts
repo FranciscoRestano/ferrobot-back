@@ -79,6 +79,7 @@ function resolveBackupsDir(): string {
 
 const nodeEnv = (process.env.NODE_ENV || "development").trim();
 const isProduction = nodeEnv === "production";
+const jwtSecret = resolveJwtSecret(isProduction);
 
 export const env = {
   nodeEnv,
@@ -95,9 +96,13 @@ export const env = {
     password: process.env.DB_PASSWORD ?? "",
     database: (process.env.DB_NAME || "ferreteria_pos").trim(),
     connectionLimit: numero(process.env.DB_CONNECTION_LIMIT, 10),
+    allowPublicKeyRetrieval:
+      (process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL || "true")
+        .trim()
+        .toLowerCase() !== "false",
   },
   jwt: {
-    secret: resolveJwtSecret(isProduction),
+    secret: jwtSecret,
     expiresIn: (process.env.JWT_EXPIRES_IN || "8h").trim(),
     cookieName: (process.env.AUTH_COOKIE_NAME || "ferrobot_session").trim(),
     issuer: "ferrobot-api",
@@ -113,6 +118,11 @@ export const env = {
     groqPerMin: numero(process.env.GROQ_RATE_LIMIT_PER_MIN, 25),
   },
   backupsDir: resolveBackupsDir(),
+  backupsSecret: (process.env.BACKUP_ENCRYPTION_KEY || "").trim() || jwtSecret,
+  security: {
+    businessHoursStart: numeroNoNegativo(process.env.BUSINESS_HOURS_START, 7),
+    businessHoursEnd: numeroNoNegativo(process.env.BUSINESS_HOURS_END, 21),
+  },
   payments: {
     cashDiscountPct: numeroNoNegativo(process.env.PAYMENT_CASH_DISCOUNT_PCT, 10),
     transferAdjustmentPct: numeroConSigno(process.env.PAYMENT_TRANSFER_ADJ_PCT, 0),

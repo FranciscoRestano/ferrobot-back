@@ -5,11 +5,17 @@ import { authRateLimiter } from "../../middlewares/rate-limit";
 import { validateRequest } from "../../middlewares/validate-request";
 import { asyncHandler } from "../../shared/async-handler";
 import { registrarAuditoria } from "../auditoria";
-import { changePasswordBodySchema, loginBodySchema, type LoginBody } from "./auth.schemas";
+import {
+  changePasswordBodySchema,
+  loginBodySchema,
+  resetPasswordWithTokenBodySchema,
+  type LoginBody,
+} from "./auth.schemas";
 import {
   cambiarPasswordPropia,
   loginUsuario,
   mapAuthUserDto,
+  resetearPasswordConToken,
 } from "./auth.service";
 
 export const authRouter = Router();
@@ -106,5 +112,36 @@ authRouter.post(
       detalle: "Cambio de contraseña propia",
     });
     res.json({ ok: true });
+  })
+);
+
+authRouter.post(
+  "/api/auth/reset-password",
+  authRateLimiter,
+  validateRequest({ body: resetPasswordWithTokenBodySchema }),
+  asyncHandler(async (req, res) => {
+    try {
+      const result = await resetearPasswordConToken(req.body);
+      void registrarAuditoria({
+        usuarioId: result.userId,
+        username: result.username,
+        accion: "AUTH_RESET_PASSWORD_TOKEN",
+        entidad: "usuario",
+        entidadId: result.userId,
+        resultado: "OK",
+        ip: req.ip ?? null,
+        detalle: "Contraseña actualizada con código de recuperación de un solo uso",
+      });
+      res.json({ ok: true });
+    } catch (err) {
+      void registrarAuditoria({
+        accion: "AUTH_RESET_PASSWORD_TOKEN",
+        entidad: "usuario",
+        resultado: "DENEGADO",
+        ip: req.ip ?? null,
+        detalle: "Intento de recuperación con código inválido o vencido",
+      });
+      throw err;
+    }
   })
 );

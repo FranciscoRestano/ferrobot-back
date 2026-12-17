@@ -38,5 +38,17 @@ export const changePasswordBodySchema = z.object({
   newPassword: passwordPolicySchema,
 });
 
+export const resetPasswordWithTokenBodySchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(32, "El código de recuperación es inválido.")
+    .max(256),
+  newPassword: passwordPolicySchema,
+});
+
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
+export type ResetPasswordWithTokenBody = z.infer<
+  typeof resetPasswordWithTokenBodySchema
+>;

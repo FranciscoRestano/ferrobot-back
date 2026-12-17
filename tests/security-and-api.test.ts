@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import path from "node:path";
 import test, { after, before } from "node:test";
 import jwt from "jsonwebtoken";
 import { app } from "../src/app";
+import { env } from "../src/config/env";
 import { closePool } from "../src/db/pool";
 import { refrescarCacheAgente } from "../src/modules/ferreteria-agent";
 
@@ -715,4 +718,148 @@ test("12. Comunicados internos: creación ADMIN, lectura por empleado, BOLA en m
   });
   assert.equal(del1.status, 200);
   assert.equal(del2.status, 200);
+});
+
+test("13. Backup cifrado AES-256-GCM (.enc): cifrado real en disco, restauración transaccional y limpieza", async () => {
+  const createRes = await api<{
+    filename: string;
+    format: string;
+    encrypted: boolean;
+    sizeBytes: number;
+  }>("/api/backups?format=enc", { method: "POST", token: adminToken });
+
+  assert.equal(createRes.status, 201, `Error creando backup cifrado: ${createRes.raw}`);
+  assert.equal(createRes.data.format, "enc");
+  assert.equal(createRes.data.encrypted, true);
+  assert.match(createRes.data.filename, /^backup-[0-9TZ-]+\.enc$/);
+
+  const diskContent = await fs.readFile(
+    path.join(env.backupsDir, createRes.data.filename),
+    "utf-8"
+  );
+  assert.equal(diskContent.includes("admin@ferreteria.local"), false);
+  assert.ok(diskContent.includes('"algorithm": "aes-256-gcm"'));
+
+  const restoreRes = await api<{
+    ok: boolean;
+    restoredTables: Record<string, number>;
+  }>(`/api/backups/${createRes.data.filename}/restore`, {
+    method: "POST",
+    token: adminToken,
+    body: { confirm: "RESTAURAR" },
+  });
+  assert.equal(
+    restoreRes.status,
+    200,
+    `Error al restaurar backup cifrado: ${restoreRes.raw}`
+  );
+  assert.equal(restoreRes.data.ok, true);
+  assert.ok(restoreRes.data.restoredTables.productos > 0);
+  assert.ok(restoreRes.data.restoredTables.base_conocimiento > 0);
+
+  const delRes = await api(`/api/backups/${createRes.data.filename}`, {
+    method: "DELETE",
+    token: adminToken,
+  });
+  assert.equal(delRes.status, 200);
+});
+
+test("14. Token de reseteo de contraseña de un solo uso con vencimiento y revocación", async () => {
+  // VENDEDOR no puede generar tokens de reseteo
+  const forbiddenGen = await api("/api/usuarios/3/reset-token", {
+    method: "POST",
+    token: franToken,
+  });
+  assert.equal(forbiddenGen.status, 403);
+
+  // ADMIN genera token temporal para guille (id 3)
+  const genRes = await api<{
+    userId: number;
+    username: string;
+    resetToken: string;
+    expiresInMinutes: number;
+  }>("/api/usuarios/3/reset-token", {
+    method: "POST",
+    token: adminToken,
+  });
+  assert.equal(genRes.status, 201, `Error generando token reset: ${genRes.raw}`);
+  assert.equal(genRes.data.userId, 3);
+  assert.equal(genRes.data.username, "guille");
+  assert.ok(genRes.data.resetToken.length >= 64);
+
+  // Usar el token una vez para definir nueva contraseña
+  const tempPassword = "TempReset2026!";
+  const consumeRes = await api<{ ok: boolean }>("/api/auth/reset-password", {
+    method: "POST",
+    body: { token: genRes.data.resetToken, newPassword: tempPassword },
+  });
+  assert.equal(consumeRes.status, 200, `Error consumiendo token: ${consumeRes.raw}`);
+  assert.equal(consumeRes.data.ok, true);
+
+  // Verificar login con la nueva contraseña
+  const newLogin = await loginAs("guille", tempPassword);
+  assert.equal(newLogin.status, 200);
+
+  // Reintentar usar el mismo token debe fallar (un solo uso)
+  const reuseRes = await api("/api/auth/reset-password", {
+    method: "POST",
+    body: { token: genRes.data.resetToken, newPassword: "OtraPassword99!" },
+  });
+  assert.equal(reuseRes.status, 400);
+
+  // Restaurar contraseña de desarrollo de guille para dejar la BD limpia
+  const restorePass = await api("/api/usuarios/3/password", {
+    method: "PATCH",
+    token: adminToken,
+    body: { newPassword: "Vendedor1234!" },
+  });
+  assert.equal(restorePass.status, 200);
+});
+
+test("15. Reportes Excel con logo (.xls), ayuda funcional por rol, alertas de auditoría y Cache-Control no-store", async () => {
+  const reportPaths = [
+    "/api/reportes/ventas?format=xls",
+    "/api/reportes/reposicion?format=xls",
+    "/api/reportes/inventario-valorado?format=xls",
+  ];
+
+  for (const reportPath of reportPaths) {
+    const res = await api(reportPath, { token: adminToken });
+    assert.equal(res.status, 200, `Error exportando ${reportPath}: ${res.raw}`);
+    assert.ok(
+      res.headers.get("content-type")?.includes("application/vnd.ms-excel"),
+      `Content-Type inesperado en ${reportPath}`
+    );
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.ok(res.raw.includes("FERRETERÍA POS"));
+    assert.ok(res.raw.includes("<svg"));
+  }
+
+  const ayudaVend = await api<{
+    rol: string;
+    secciones: Array<{ id: string; rolMinimo: string }>;
+  }>("/api/ayuda", { token: franToken });
+  assert.equal(ayudaVend.status, 200);
+  assert.equal(ayudaVend.data.rol, "VENDEDOR");
+  assert.equal(
+    ayudaVend.data.secciones.some((sec) => sec.rolMinimo === "ADMIN"),
+    false
+  );
+
+  const ayudaAdmin = await api<{
+    rol: string;
+    secciones: Array<{ id: string; rolMinimo: string }>;
+  }>("/api/ayuda", { token: adminToken });
+  assert.equal(ayudaAdmin.status, 200);
+  assert.equal(ayudaAdmin.data.rol, "ADMIN");
+  assert.ok(ayudaAdmin.data.secciones.some((sec) => sec.rolMinimo === "ADMIN"));
+
+  const resumenAud = await api<{
+    ultimas24h: { ajustesStock: number; ventasFueraHorario: number };
+    alertasSeguridad: Array<{ codigo: string; severidad: string }>;
+  }>("/api/auditoria/resumen", { token: adminToken });
+  assert.equal(resumenAud.status, 200);
+  assert.equal(typeof resumenAud.data.ultimas24h.ajustesStock, "number");
+  assert.equal(typeof resumenAud.data.ultimas24h.ventasFueraHorario, "number");
+  assert.ok(Array.isArray(resumenAud.data.alertasSeguridad));
 });

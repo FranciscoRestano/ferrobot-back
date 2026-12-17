@@ -1,5 +1,8 @@
 import type { ErrorRequestHandler } from "express";
-import { ConsultaInvalidaError } from "../modules/ferreteria-agent";
+import {
+  ConsultaInvalidaError,
+  SinEmbeddingsError,
+} from "../modules/ferreteria-agent";
 import { AppError, MENSAJE_CONSULTA_INVALIDA } from "../shared/errors";
 
 interface MysqlErrorLike {
@@ -58,6 +61,21 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
   if (esConsultaInvalida) {
     res.status(400).json({ error: MENSAJE_CONSULTA_INVALIDA });
+    return;
+  }
+
+  const esSinEmbeddings =
+    err instanceof SinEmbeddingsError ||
+    (err instanceof Error && err.name === "SinEmbeddingsError");
+
+  if (esSinEmbeddings) {
+    res.status(503).json({
+      error:
+        err instanceof Error
+          ? err.message
+          : "No hay embeddings cargados en la base de conocimiento.",
+      code: "AI_EMBEDDINGS_MISSING",
+    });
     return;
   }
 

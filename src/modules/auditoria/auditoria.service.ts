@@ -147,16 +147,68 @@ export async function listarAuditoria(query: ListarAuditoriaQuery) {
   };
 }
 
+export interface AlertaSeguridadDto {
+  codigo: string;
+  severidad: "ALTA" | "MEDIA" | "INFO";
+  mensaje: string;
+  cantidad: number;
+}
+
 export async function obtenerResumenAuditoria() {
-  const { kpis, ultimosEventos } = await obtenerResumenAuditoriaRepo();
+  const { kpis, anomalias, ultimosEventos } = await obtenerResumenAuditoriaRepo();
+  const loginsExitosos = Number(kpis.logins_exitosos_24h ?? 0);
+  const loginsFallidos = Number(kpis.logins_fallidos_24h ?? 0);
+  const accesosDenegados = Number(kpis.accesos_denegados_24h ?? 0);
+  const ventasRegistradas = Number(kpis.ventas_registradas_24h ?? 0);
+  const ventasAnuladas = Number(kpis.ventas_anuladas_24h ?? 0);
+  const ajustesStock = Number(anomalias.ajustes_stock_24h ?? 0);
+  const ventasFueraHorario = Number(anomalias.ventas_fuera_horario_24h ?? 0);
+
+  const alertasSeguridad: AlertaSeguridadDto[] = [];
+  if (loginsFallidos >= 3) {
+    alertasSeguridad.push({
+      codigo: "LOGINS_FALLIDOS_REITERADOS",
+      severidad: loginsFallidos >= 10 ? "ALTA" : "MEDIA",
+      mensaje: `Se detectaron ${loginsFallidos} intentos de inicio de sesión fallidos en las últimas 24 h.`,
+      cantidad: loginsFallidos,
+    });
+  }
+  if (accesosDenegados >= 1) {
+    alertasSeguridad.push({
+      codigo: "ACCESOS_DENEGADOS_RBAC",
+      severidad: accesosDenegados >= 5 ? "ALTA" : "MEDIA",
+      mensaje: `Se registraron ${accesosDenegados} intentos de acceso denegados por rol (403) en las últimas 24 h.`,
+      cantidad: accesosDenegados,
+    });
+  }
+  if (ventasFueraHorario >= 1) {
+    alertasSeguridad.push({
+      codigo: "VENTAS_FUERA_DE_HORARIO",
+      severidad: "MEDIA",
+      mensaje: `Se registraron ${ventasFueraHorario} venta(s) fuera del horario comercial configurado en las últimas 24 h.`,
+      cantidad: ventasFueraHorario,
+    });
+  }
+  if (ajustesStock >= 1) {
+    alertasSeguridad.push({
+      codigo: "AJUSTES_MANUALES_STOCK",
+      severidad: "INFO",
+      mensaje: `Se realizaron ${ajustesStock} ajuste(s) manual(es) de inventario en las últimas 24 h.`,
+      cantidad: ajustesStock,
+    });
+  }
+
   return {
     ultimas24h: {
-      loginsExitosos: Number(kpis.logins_exitosos_24h ?? 0),
-      loginsFallidos: Number(kpis.logins_fallidos_24h ?? 0),
-      accesosDenegados: Number(kpis.accesos_denegados_24h ?? 0),
-      ventasRegistradas: Number(kpis.ventas_registradas_24h ?? 0),
-      ventasAnuladas: Number(kpis.ventas_anuladas_24h ?? 0),
+      loginsExitosos,
+      loginsFallidos,
+      accesosDenegados,
+      ventasRegistradas,
+      ventasAnuladas,
+      ajustesStock,
+      ventasFueraHorario,
     },
+    alertasSeguridad,
     ultimosEventos: ultimosEventos.map(mapAuditoriaRow),
   };
 }

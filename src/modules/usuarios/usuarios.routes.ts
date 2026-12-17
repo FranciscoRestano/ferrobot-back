@@ -3,6 +3,7 @@ import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validateRequest } from "../../middlewares/validate-request";
 import { asyncHandler } from "../../shared/async-handler";
 import { registrarAuditoria } from "../auditoria";
+import { generarTokenResetPasswordUsuario } from "../auth";
 import {
   actualizarUsuarioBodySchema,
   crearUsuarioBodySchema,
@@ -96,5 +97,26 @@ usuariosRouter.patch(
       detalle: `Reset de contraseña para usuario #${id}`,
     });
     res.json({ ok: true });
+  })
+);
+
+usuariosRouter.post(
+  "/api/usuarios/:id/reset-token",
+  validateRequest({ params: usuarioIdParamSchema }),
+  asyncHandler(async (req, res) => {
+    const { id } = req.params as unknown as { id: number };
+    const generated = await generarTokenResetPasswordUsuario(id, req.user!);
+    void registrarAuditoria({
+      usuarioId: req.user!.id,
+      username: req.user!.username,
+      rol: req.user!.rol,
+      accion: "USUARIO_GENERAR_RESET_TOKEN",
+      entidad: "usuario",
+      entidadId: id,
+      resultado: "OK",
+      ip: req.ip ?? null,
+      detalle: `Código de recuperación de un solo uso generado para ${generated.username} (vence en ${generated.expiresInMinutes} min)`,
+    });
+    res.status(201).json(generated);
   })
 );

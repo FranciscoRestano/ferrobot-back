@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PaymentMethodDb } from "../ventas/ventas.types";
 
-const formatSchema = z.enum(["json", "csv"]).default("json");
+const formatSchema = z.enum(["json", "csv", "xls"]).default("json");
 
 export const reporteVentasQuerySchema = z.object({
   from: z

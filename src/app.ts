@@ -15,6 +15,7 @@ if (env.trustProxy) {
   app.set("trust proxy", 1);
 }
 app.disable("x-powered-by");
+app.set("etag", false);
 
 app.use(
   helmet({
@@ -51,6 +52,11 @@ const corsOptions: CorsOptions = {
 app.use(cors(corsOptions));
 app.use(express.json({ limit: env.jsonBodyLimit }));
 app.use(requestLogger);
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Pragma", "no-cache");
+  next();
+});
 app.use("/api", globalRateLimiter);
 app.use(apiRouter);
 app.use(notFoundHandler);

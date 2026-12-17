@@ -3,6 +3,10 @@ import { app } from "./app";
 import { env } from "./config/env";
 import { closePool } from "./db/pool";
 import { asegurarTablaAuditoria } from "./modules/auditoria";
+import {
+  asegurarTablaPasswordReset,
+  asegurarUsuariosIniciales,
+} from "./modules/auth";
 import { refrescarCacheAgente } from "./modules/ferreteria-agent";
 import { asegurarTablasNotificaciones } from "./modules/notificaciones";
 
@@ -12,6 +16,15 @@ async function iniciar(): Promise<void> {
   try {
     await asegurarTablaAuditoria();
     await asegurarTablasNotificaciones();
+    await asegurarTablaPasswordReset();
+    if (!env.isProduction) {
+      const seeded = await asegurarUsuariosIniciales();
+      if (seeded > 0) {
+        console.log(
+          `[DB] Contraseñas de desarrollo inicializadas para ${seeded} usuario(s).`
+        );
+      }
+    }
   } catch (err) {
     console.warn(`[DB] No se pudieron verificar tablas auxiliares: ${String(err)}`);
   }
@@ -30,6 +43,9 @@ async function iniciar(): Promise<void> {
       `[API] Escuchando en http://${env.host}:${env.port} (${env.nodeEnv})`
     );
   });
+  httpServer.headersTimeout = 15_000;
+  httpServer.requestTimeout = 130_000;
+  httpServer.keepAliveTimeout = 5_000;
 }
 
 async function apagar(signal: string): Promise<void> {

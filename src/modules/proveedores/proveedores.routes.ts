@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../../middlewares/auth";
 import { validateRequest } from "../../middlewares/validate-request";
 import { asyncHandler } from "../../shared/async-handler";
+import { registrarAuditoria } from "../auditoria";
 import {
   actualizarProveedorBodySchema,
   crearProveedorBodySchema,
@@ -41,7 +42,19 @@ proveedoresRouter.post(
   "/api/proveedores",
   validateRequest({ body: crearProveedorBodySchema }),
   asyncHandler(async (req, res) => {
-    res.status(201).json(await crearProveedor(req.body));
+    const created = await crearProveedor(req.body);
+    void registrarAuditoria({
+      usuarioId: req.user!.id,
+      username: req.user!.username,
+      rol: req.user!.rol,
+      accion: "PROVEEDOR_CREAR",
+      entidad: "proveedor",
+      entidadId: created.id,
+      resultado: "OK",
+      ip: req.ip ?? null,
+      detalle: `Alta proveedor ${created.razonSocial} (${created.cuit})`,
+    });
+    res.status(201).json(created);
   })
 );
 
@@ -53,7 +66,19 @@ proveedoresRouter.patch(
   }),
   asyncHandler(async (req, res) => {
     const { id } = req.params as unknown as { id: number };
-    res.json(await actualizarProveedor(id, req.body));
+    const updated = await actualizarProveedor(id, req.body);
+    void registrarAuditoria({
+      usuarioId: req.user!.id,
+      username: req.user!.username,
+      rol: req.user!.rol,
+      accion: "PROVEEDOR_EDITAR",
+      entidad: "proveedor",
+      entidadId: id,
+      resultado: "OK",
+      ip: req.ip ?? null,
+      detalle: `Edición proveedor ${updated.razonSocial} (activo=${updated.active})`,
+    });
+    res.json(updated);
   })
 );
 
@@ -63,6 +88,17 @@ proveedoresRouter.delete(
   asyncHandler(async (req, res) => {
     const { id } = req.params as unknown as { id: number };
     await eliminarProveedor(id);
+    void registrarAuditoria({
+      usuarioId: req.user!.id,
+      username: req.user!.username,
+      rol: req.user!.rol,
+      accion: "PROVEEDOR_ELIMINAR",
+      entidad: "proveedor",
+      entidadId: id,
+      resultado: "OK",
+      ip: req.ip ?? null,
+      detalle: `Baja lógica proveedor #${id}`,
+    });
     res.json({ ok: true });
   })
 );

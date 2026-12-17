@@ -1,3 +1,4 @@
+import { ServiceUnavailableError } from "../../shared/errors";
 import { config, PROMPTS } from "./agent.config";
 import type {
   ChatCallOptions,
@@ -149,26 +150,42 @@ async function chatConOllama(
   messages: ChatMessage[],
   opts: ChatCallOptions
 ): Promise<string> {
-  const res = await fetch(`${config.ollama.url}/api/chat`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: config.ollama.chatModel,
-      stream: false,
-      keep_alive: "30m",
-      options: {
-        temperature: opts.temperature,
-        num_predict: opts.ollamaNumPredict,
-        ...(opts.ollamaStop ? { stop: opts.ollamaStop } : {}),
-      },
-      messages,
-    }),
-    signal: AbortSignal.timeout(config.ollama.timeoutMs),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${config.ollama.url}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: config.ollama.chatModel,
+        stream: false,
+        keep_alive: "30m",
+        options: {
+          temperature: opts.temperature,
+          num_predict: opts.ollamaNumPredict,
+          ...(opts.ollamaStop ? { stop: opts.ollamaStop } : {}),
+        },
+        messages,
+      }),
+      signal: AbortSignal.timeout(config.ollama.timeoutMs),
+    });
+  } catch (err) {
+    console.warn(
+      `[Ollama ${opts.etiquetaLog}] No disponible:`,
+      err instanceof Error ? err.message : String(err)
+    );
+    throw new ServiceUnavailableError(
+      "El motor de IA local (Ollama) no está disponible en este momento. El POS continúa operando con normalidad.",
+      "AI_PROVIDER_UNAVAILABLE"
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Error en Ollama chat (${res.status}): ${errText}`);
+    console.warn(`[Ollama ${opts.etiquetaLog}] HTTP ${res.status}: ${errText.slice(0, 180)}`);
+    throw new ServiceUnavailableError(
+      "El motor de IA local (Ollama) no pudo responder en este momento. El POS continúa operando con normalidad.",
+      "AI_PROVIDER_UNAVAILABLE"
+    );
   }
 
   const data = (await res.json()) as OllamaChatResponse;
@@ -205,25 +222,44 @@ async function ejecutarChatConFallback(
 }
 
 export async function generarEmbedding(texto: string): Promise<number[]> {
-  const res = await fetch(`${config.ollama.url}/api/embeddings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: config.ollama.embedModel,
-      prompt: texto,
-      keep_alive: "30m",
-    }),
-    signal: AbortSignal.timeout(config.ollama.timeoutMs),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${config.ollama.url}/api/embeddings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: config.ollama.embedModel,
+        prompt: texto,
+        keep_alive: "30m",
+      }),
+      signal: AbortSignal.timeout(config.ollama.timeoutMs),
+    });
+  } catch (err) {
+    console.warn(
+      "[Ollama Embeddings] No disponible:",
+      err instanceof Error ? err.message : String(err)
+    );
+    throw new ServiceUnavailableError(
+      "El motor de IA local (Ollama) no está disponible en este momento. El POS continúa operando con normalidad.",
+      "AI_PROVIDER_UNAVAILABLE"
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Error en Ollama embeddings (${res.status}): ${errText}`);
+    console.warn(`[Ollama Embeddings] HTTP ${res.status}: ${errText.slice(0, 180)}`);
+    throw new ServiceUnavailableError(
+      "El motor de IA local (Ollama) no pudo generar embeddings en este momento. El POS continúa operando con normalidad.",
+      "AI_PROVIDER_UNAVAILABLE"
+    );
   }
 
   const data = (await res.json()) as OllamaEmbeddingResponse;
   if (!Array.isArray(data.embedding) || data.embedding.length === 0) {
-    throw new Error("Ollama no devolvió un vector válido.");
+    throw new ServiceUnavailableError(
+      "El motor de embeddings local devolvió un vector inválido.",
+      "AI_PROVIDER_UNAVAILABLE"
+    );
   }
 
   return data.embedding;

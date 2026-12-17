@@ -219,11 +219,11 @@ async function obtenerTokenBench(): Promise<string | null> {
     return process.env.BENCH_TOKEN.trim();
   }
 
-  const identifier = process.env.BENCH_USERNAME?.trim();
-  const password = process.env.BENCH_PASSWORD;
-  if (!identifier || !password) {
-    return null;
-  }
+  const identifier = process.env.BENCH_USERNAME?.trim() || "fran";
+  const password =
+    process.env.BENCH_PASSWORD ||
+    process.env.SEED_VENDEDOR_PASSWORD ||
+    "Vendedor1234!";
 
   const res = await fetch(`${BASE_URL}/api/auth/login`, {
     method: "POST",

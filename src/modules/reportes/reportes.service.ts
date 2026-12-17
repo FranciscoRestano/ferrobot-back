@@ -1,4 +1,5 @@
 import { toCsv } from "../../shared/csv";
+import { toExcelWithLogo } from "../../shared/excel";
 import {
   obtenerDashboardKpisRepo,
   obtenerReporteInventarioValoradoRepo,
@@ -53,20 +54,43 @@ export async function generarReporteVentas(query: ReporteVentasQuery) {
     );
   }
 
-  if (query.format === "csv") {
-    const csv = toCsv(
-      ["Remito", "Fecha", "Forma de Pago", "Vendedor", "Items", "Total"],
-      items.map((item) => [
-        item.remito,
-        item.fecha instanceof Date
-          ? item.fecha.toISOString()
-          : String(item.fecha),
-        item.formaPago,
-        item.vendedor,
-        item.cantidadItems,
-        item.total.toFixed(2),
-      ])
-    );
+  if (query.format === "csv" || query.format === "xls") {
+    const headers = [
+      "Remito",
+      "Fecha",
+      "Forma de Pago",
+      "Vendedor",
+      "Items",
+      "Total",
+    ];
+    const rows = items.map((item) => [
+      item.remito,
+      item.fecha instanceof Date
+        ? item.fecha.toISOString()
+        : String(item.fecha),
+      item.formaPago,
+      item.vendedor,
+      item.cantidadItems,
+      item.total.toFixed(2),
+    ]);
+
+    if (query.format === "xls") {
+      const xls = toExcelWithLogo({
+        title: "Reporte de Ventas por Período",
+        subtitle: `Filtro: ${query.from ?? "inicio"} a ${query.to ?? "hoy"}${
+          query.formaPago ? ` · Forma de pago: ${query.formaPago}` : ""
+        }`,
+        summary: [
+          { label: "Ventas Confirmadas", value: String(items.length) },
+          { label: "Total Recaudado", value: `$${totalGeneral.toFixed(2)}` },
+        ],
+        headers,
+        rows,
+      });
+      return { format: "xls" as const, filename: "reporte-ventas.xls", xls };
+    }
+
+    const csv = toCsv(headers, rows);
     return { format: "csv" as const, filename: "reporte-ventas.csv", csv };
   }
 
@@ -111,37 +135,61 @@ export async function generarReporteReposicion(query: ReporteReposicionQuery) {
       .toFixed(2)
   );
 
-  if (query.format === "csv") {
-    const csv = toCsv(
-      [
-        "SKU",
-        "Producto",
-        "Marca",
-        "Medida/Variante",
-        "Proveedor",
-        "Teléfono",
-        "Email",
-        "Stock Actual",
-        "Stock Mínimo",
-        "Sugerido Reponer",
-        "Costo Unitario",
-        "Costo Estimado",
-      ],
-      items.map((item) => [
-        item.sku,
-        item.producto,
-        item.marca,
-        item.atributo,
-        item.proveedor,
-        item.proveedorTelefono ?? "",
-        item.proveedorEmail ?? "",
-        item.stockActual,
-        item.stockMinimo,
-        item.sugeridoReponer,
-        item.costoUnitario.toFixed(2),
-        item.costoEstimadoReposicion.toFixed(2),
-      ])
-    );
+  if (query.format === "csv" || query.format === "xls") {
+    const headers = [
+      "SKU",
+      "Producto",
+      "Marca",
+      "Medida/Variante",
+      "Proveedor",
+      "Teléfono",
+      "Email",
+      "Stock Actual",
+      "Stock Mínimo",
+      "Sugerido Reponer",
+      "Costo Unitario",
+      "Costo Estimado",
+    ];
+    const rows = items.map((item) => [
+      item.sku,
+      item.producto,
+      item.marca,
+      item.atributo,
+      item.proveedor,
+      item.proveedorTelefono ?? "",
+      item.proveedorEmail ?? "",
+      item.stockActual,
+      item.stockMinimo,
+      item.sugeridoReponer,
+      item.costoUnitario.toFixed(2),
+      item.costoEstimadoReposicion.toFixed(2),
+    ]);
+
+    if (query.format === "xls") {
+      const xls = toExcelWithLogo({
+        title: "Reporte de Reposición a Proveedores",
+        subtitle:
+          query.proveedorId !== undefined
+            ? `Proveedor #${query.proveedorId} · Variantes en o por debajo de stock mínimo`
+            : "Todas las variantes activas en o por debajo de stock mínimo",
+        summary: [
+          { label: "Variantes a Reponer", value: String(items.length) },
+          {
+            label: "Costo Estimado Total",
+            value: `$${costoTotalEstimado.toFixed(2)}`,
+          },
+        ],
+        headers,
+        rows,
+      });
+      return {
+        format: "xls" as const,
+        filename: "reporte-reposicion.xls",
+        xls,
+      };
+    }
+
+    const csv = toCsv(headers, rows);
     return { format: "csv" as const, filename: "reporte-reposicion.csv", csv };
   }
 
@@ -191,35 +239,61 @@ export async function generarReporteInventarioValorado(
     );
   }
 
-  if (query.format === "csv") {
-    const csv = toCsv(
-      [
-        "SKU",
-        "Categoría",
-        "Producto",
-        "Marca",
-        "Variante",
-        "Stock Actual",
-        "Costo Unitario",
-        "Precio Venta",
-        "Valor Costo",
-        "Valor Venta",
-        "Margen Estimado",
-      ],
-      items.map((item) => [
-        item.sku,
-        item.categoria,
-        item.producto,
-        item.marca,
-        item.atributo,
-        item.stockActual,
-        item.costo.toFixed(2),
-        item.precioVenta.toFixed(2),
-        item.valorCosto.toFixed(2),
-        item.valorVenta.toFixed(2),
-        item.margenEstimado.toFixed(2),
-      ])
-    );
+  if (query.format === "csv" || query.format === "xls") {
+    const headers = [
+      "SKU",
+      "Categoría",
+      "Producto",
+      "Marca",
+      "Variante",
+      "Stock Actual",
+      "Costo Unitario",
+      "Precio Venta",
+      "Valor Costo",
+      "Valor Venta",
+      "Margen Estimado",
+    ];
+    const rows = items.map((item) => [
+      item.sku,
+      item.categoria,
+      item.producto,
+      item.marca,
+      item.atributo,
+      item.stockActual,
+      item.costo.toFixed(2),
+      item.precioVenta.toFixed(2),
+      item.valorCosto.toFixed(2),
+      item.valorVenta.toFixed(2),
+      item.margenEstimado.toFixed(2),
+    ]);
+
+    if (query.format === "xls") {
+      const xls = toExcelWithLogo({
+        title: "Reporte de Inventario Valorado",
+        subtitle:
+          query.categoriaId !== undefined
+            ? `Categoría #${query.categoriaId} · Valuación a costo y precio de venta`
+            : "Valuación consolidada de stock activo a costo y precio de venta",
+        summary: [
+          { label: "Variantes Activas", value: String(items.length) },
+          { label: "Valor a Costo", value: `$${valorTotalCosto.toFixed(2)}` },
+          { label: "Valor a Venta", value: `$${valorTotalVenta.toFixed(2)}` },
+          {
+            label: "Margen Estimado",
+            value: `$${margenTotalEstimado.toFixed(2)}`,
+          },
+        ],
+        headers,
+        rows,
+      });
+      return {
+        format: "xls" as const,
+        filename: "reporte-inventario-valorado.xls",
+        xls,
+      };
+    }
+
+    const csv = toCsv(headers, rows);
     return {
       format: "csv" as const,
       filename: "reporte-inventario-valorado.csv",
