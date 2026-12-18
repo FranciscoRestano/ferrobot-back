@@ -63,8 +63,8 @@ API REST del sistema de gestión de inventario, Punto de Venta (POS) y asistente
 | Reportes | `GET /api/dashboard` | `ADMIN` | KPIs consolidados |
 | Reportes | `GET /api/reportes/ventas`, `/reposicion`, `/inventario-valorado` | `ADMIN` | JSON, CSV (`?format=csv`) o Excel con logo (`?format=xls`) |
 | Backups | `GET/POST /api/backups`, `GET /:filename/download`, `POST /:filename/restore`, `DELETE /:filename` | `ADMIN` | Respaldos de BD + configuración en JSON, SQL o cifrado AES-256-GCM (`.enc`) fuera de rutas públicas y restauración transaccional |
-| Auditoría | `GET /api/auditoria`, `GET /api/auditoria/resumen` | `ADMIN` | Logs persistidos en MySQL (`auditoria_logs`) + alertas automáticas de actividad sospechosa (JSON o `?format=csv`) |
+| Auditoría | `GET /api/auditoria` (`?soloAccesos=true`), `GET /api/auditoria/resumen` | `ADMIN` | Logs persistidos en MySQL (`auditoria_logs`), últimos logins/accesos (`ultimosIngresos`) + alertas automáticas de actividad sospechosa (JSON o `?format=csv`) |
 | Ayuda | `GET /api/ayuda` | Autenticado | Guía funcional integrada y atajos de teclado filtrados según el rol (`VENDEDOR` / `ADMIN`) |
-| Notificaciones | `POST /api/notificaciones`, `GET /enviadas`, `DELETE /:id` / `GET /mias`, `POST /:id/leer` | `ADMIN` / Autenticado | Comunicados internos globales o por empleado con confirmación de lectura y control BOLA |
+| Notificaciones y Correos | `POST /api/notificaciones`, `POST /api/notificaciones/correo`, `GET /correos`, `GET /correos/:id/eml`, `GET /enviadas`, `DELETE /:id` / `GET /mias`, `POST /:id/leer` | `ADMIN` / Autenticado | Comunicados internos y despacho de correos offline-safe (bandeja interna + `.eml` RFC-5322 en `outbox/` + SMTP opcional con fallback automático) |
 | Reglas IA | `GET/POST/PATCH/DELETE /api/reglas-negocio` | `ADMIN` | Sinónimos, jerga y reglas |
 | Asistente | `POST /api/chat`, `GET /api/assistant/status`, `GET /api/variantes`, `POST /api/cache/refresh` | Auth / `ADMIN` refresh | RAG Groq + Ollama |

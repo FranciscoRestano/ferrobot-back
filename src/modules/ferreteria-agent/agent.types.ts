@@ -1,9 +1,12 @@
 // Tipos e interfaces compartidos del agente.
 // No contienen lógica: solo contratos de dominio, BD, LLM y benchmark.
 
+export type ModoConexionIA = "online" | "offline";
+
 export interface ConsultaAgenteInput {
   mensaje: string;
   topK?: number;
+  modo?: ModoConexionIA;
 }
 
 export type ModoAgente =

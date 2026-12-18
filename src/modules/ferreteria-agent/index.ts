@@ -6,8 +6,10 @@ import {
   pingDb,
 } from "./agent.repository";
 import {
+  cambiarModoConexionIA,
   generarEmbedding,
   obtenerEstadoProveedorIA,
+  obtenerModoConexionIA,
   type EstadoProveedorIA,
 } from "./agent.llm";
 import {
@@ -15,7 +17,7 @@ import {
   invalidarCacheVectores,
   obtenerCantidadCache,
 } from "./agent.retriever";
-import type { VarianteAgente } from "./agent.types";
+import type { ModoConexionIA, VarianteAgente } from "./agent.types";
 
 export {
   consultarAgente,
@@ -28,12 +30,14 @@ export type {
   ConsultaAgenteInput,
   GuardrailAgente,
   ModoAgente,
+  ModoConexionIA,
   ProductoAgente,
   RespuestaAgente,
   VarianteAgente,
 } from "./agent.types";
 
 export type { EstadoProveedorIA };
+export { obtenerModoConexionIA };
 
 /**
  * Invalida la caché vectorial tras mutaciones de inventario/ventas.
@@ -118,4 +122,14 @@ export async function obtenerEstadoAsistente(): Promise<
     ...estado,
     cachedVectors: obtenerCantidadCache(),
   };
+}
+
+/**
+ * Cambia el modo de conexión del asistente ('online' | 'offline') y devuelve el estado actualizado.
+ */
+export async function cambiarModoAsistente(
+  modo: ModoConexionIA
+): Promise<EstadoProveedorIA & { cachedVectors: number }> {
+  cambiarModoConexionIA(modo);
+  return obtenerEstadoAsistente();
 }

@@ -77,6 +77,16 @@ function resolveBackupsDir(): string {
     : path.resolve(PROJECT_ROOT, configured);
 }
 
+function resolveOutboxDir(): string {
+  const configured = (process.env.OUTBOX_DIR || "").trim();
+  if (!configured) {
+    return path.join(PROJECT_ROOT, "outbox");
+  }
+  return path.isAbsolute(configured)
+    ? configured
+    : path.resolve(PROJECT_ROOT, configured);
+}
+
 const nodeEnv = (process.env.NODE_ENV || "development").trim();
 const isProduction = nodeEnv === "production";
 const jwtSecret = resolveJwtSecret(isProduction);
@@ -119,6 +129,16 @@ export const env = {
   },
   backupsDir: resolveBackupsDir(),
   backupsSecret: (process.env.BACKUP_ENCRYPTION_KEY || "").trim() || jwtSecret,
+  outboxDir: resolveOutboxDir(),
+  smtp: {
+    host: (process.env.SMTP_HOST || "").trim(),
+    port: numero(process.env.SMTP_PORT, 587),
+    secure: (process.env.SMTP_SECURE || "false").trim().toLowerCase() === "true",
+    user: (process.env.SMTP_USER || "").trim(),
+    pass: process.env.SMTP_PASS ?? "",
+    from: (process.env.SMTP_FROM || "no-reply@ferreteria.local").trim(),
+    timeoutMs: numero(process.env.SMTP_TIMEOUT_MS, 4000),
+  },
   security: {
     businessHoursStart: numeroNoNegativo(process.env.BUSINESS_HOURS_START, 7),
     businessHoursEnd: numeroNoNegativo(process.env.BUSINESS_HOURS_END, 21),

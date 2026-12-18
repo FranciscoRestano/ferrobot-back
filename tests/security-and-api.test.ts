@@ -863,3 +863,145 @@ test("15. Reportes Excel con logo (.xls), ayuda funcional por rol, alertas de au
   assert.equal(typeof resumenAud.data.ultimas24h.ventasFueraHorario, "number");
   assert.ok(Array.isArray(resumenAud.data.alertasSeguridad));
 });
+
+test("16. Logs de ingreso (soloAccesos) y envío de correos offline (.eml + bandeja interna)", async () => {
+  const accessOnlyRes = await api<{
+    items: Array<{ action: string }>;
+  }>("/api/auditoria?soloAccesos=true&limit=20", { token: adminToken });
+  assert.equal(accessOnlyRes.status, 200);
+  const allowedActions = new Set([
+    "AUTH_LOGIN",
+    "AUTH_LOGIN_FALLIDO",
+    "AUTH_LOGOUT",
+    "AUTH_CHANGE_PASSWORD",
+    "AUTH_RESET_PASSWORD_TOKEN",
+    "ACCESO_DENEGADO",
+  ]);
+  for (const item of accessOnlyRes.data.items) {
+    assert.ok(
+      allowedActions.has(item.action),
+      `Acción inesperada en soloAccesos=true: ${item.action}`
+    );
+  }
+
+  const resumenRes = await api<{
+    ultimosIngresos?: Array<{ action: string }>;
+  }>("/api/auditoria/resumen", { token: adminToken });
+  assert.equal(resumenRes.status, 200);
+  assert.ok(Array.isArray(resumenRes.data.ultimosIngresos));
+
+  // VENDEDOR no puede enviar ni listar correos
+  const forbiddenMail = await api("/api/notificaciones/correo", {
+    method: "POST",
+    token: franToken,
+    body: {
+      asunto: "Intento no autorizado",
+      mensaje: "Un vendedor no debe poder despachar correos.",
+      alcance: "TODOS",
+    },
+  });
+  assert.equal(forbiddenMail.status, 403);
+
+  const forbiddenMailList = await api("/api/notificaciones/correos", {
+    token: franToken,
+  });
+  assert.equal(forbiddenMailList.status, 403);
+
+  // ADMIN envía correo individual a fran (id 2)
+  const indMailRes = await api<{
+    id: number;
+    notificacionId: number | null;
+    alcance: string;
+    canal: string;
+    estado: string;
+    archivoEml: string | null;
+    cantidadDestinatarios: number;
+  }>("/api/notificaciones/correo", {
+    method: "POST",
+    token: adminToken,
+    body: {
+      asunto: "Revisión de stock de tornillería",
+      mensaje: "Francisco, por favor revisá las medidas de tornillos antes del cierre.",
+      prioridad: "AVISO",
+      alcance: "INDIVIDUAL",
+      destinatarioId: 2,
+      publicarEnBandeja: true,
+    },
+  });
+  assert.equal(indMailRes.status, 201, `Error enviando correo individual: ${indMailRes.raw}`);
+  assert.equal(indMailRes.data.alcance, "INDIVIDUAL");
+  assert.equal(indMailRes.data.cantidadDestinatarios, 1);
+  assert.ok(["SMTP", "BUZON_LOCAL"].includes(indMailRes.data.canal));
+  assert.ok(indMailRes.data.archivoEml && indMailRes.data.archivoEml.endsWith(".eml"));
+
+  // ADMIN envía correo a TODOS
+  const allMailRes = await api<{
+    id: number;
+    notificacionId: number | null;
+    alcance: string;
+    archivoEml: string | null;
+    cantidadDestinatarios: number;
+  }>("/api/notificaciones/correo", {
+    method: "POST",
+    token: adminToken,
+    body: {
+      asunto: "Aviso general de inventario",
+      mensaje: "El viernes cerramos 30 minutos antes por conteo físico.",
+      prioridad: "INFO",
+      alcance: "TODOS",
+      publicarEnBandeja: true,
+    },
+  });
+  assert.equal(allMailRes.status, 201, `Error enviando correo global: ${allMailRes.raw}`);
+  assert.equal(allMailRes.data.alcance, "GLOBAL");
+  assert.ok(allMailRes.data.cantidadDestinatarios >= 2);
+  assert.ok(allMailRes.data.archivoEml);
+
+  // Listar correos enviados y descargar .eml RFC-5322
+  const listRes = await api<Array<{ id: number }>>("/api/notificaciones/correos", {
+    token: adminToken,
+  });
+  assert.equal(listRes.status, 200);
+  assert.ok(listRes.data.some((c) => c.id === indMailRes.data.id));
+  assert.ok(listRes.data.some((c) => c.id === allMailRes.data.id));
+
+  const emlRes = await api(`/api/notificaciones/correos/${indMailRes.data.id}/eml`, {
+    token: adminToken,
+  });
+  assert.equal(emlRes.status, 200);
+  assert.ok(emlRes.headers.get("content-type")?.includes("message/rfc822"));
+  assert.ok(emlRes.raw.includes("MIME-Version: 1.0"));
+
+  const forbiddenEml = await api(
+    `/api/notificaciones/correos/${indMailRes.data.id}/eml`,
+    { token: franToken }
+  );
+  assert.equal(forbiddenEml.status, 403);
+
+  // Verificar llegada a bandeja interna de fran
+  const franInbox = await api<{
+    items: Array<{ id: number; titulo: string }>;
+  }>("/api/notificaciones/mias", { token: franToken });
+  assert.equal(franInbox.status, 200);
+  assert.ok(franInbox.data.items.some((i) => i.id === indMailRes.data.notificacionId));
+  assert.ok(franInbox.data.items.some((i) => i.id === allMailRes.data.notificacionId));
+
+  // Limpieza de notificaciones y archivos .eml generados por el test
+  if (indMailRes.data.notificacionId) {
+    await api(`/api/notificaciones/${indMailRes.data.notificacionId}`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+  }
+  if (allMailRes.data.notificacionId) {
+    await api(`/api/notificaciones/${allMailRes.data.notificacionId}`, {
+      method: "DELETE",
+      token: adminToken,
+    });
+  }
+  for (const filename of [indMailRes.data.archivoEml, allMailRes.data.archivoEml]) {
+    if (filename) {
+      await fs.unlink(path.join(env.outboxDir, filename)).catch(() => undefined);
+    }
+  }
+});

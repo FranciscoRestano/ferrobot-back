@@ -9,6 +9,7 @@ export const listarAuditoriaQuerySchema = z.object({
   usuarioId: z.coerce.number().int().positive().optional(),
   from: z.string().regex(dateRegex, "Formato de fecha inválido (YYYY-MM-DD).").optional(),
   to: z.string().regex(dateRegex, "Formato de fecha inválido (YYYY-MM-DD).").optional(),
+  soloAccesos: z.enum(["0", "1", "true", "false"]).optional(),
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
   format: z.enum(["json", "csv"]).default("json"),

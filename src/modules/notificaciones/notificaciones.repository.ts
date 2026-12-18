@@ -25,6 +25,36 @@ export interface NotificacionEnviadaRow extends NotificacionRow {
   lecturas_count: number;
 }
 
+export type AlcanceCorreoDb = "GLOBAL" | "INDIVIDUAL" | "VENDEDORES";
+
+export interface DestinatarioEmailRow extends RowDataPacket {
+  id: number;
+  nombre: string;
+  username: string;
+  email: string;
+  rol: "ADMIN" | "VENDEDOR";
+}
+
+export interface CorreoDespachoRow extends RowDataPacket {
+  id: number;
+  notificacion_id: number | null;
+  alcance: AlcanceCorreoDb;
+  destinatario_id: number | null;
+  destinatario_nombre: string | null;
+  destinatarios_emails: string;
+  cantidad_destinatarios: number;
+  asunto: string;
+  mensaje: string;
+  prioridad: PrioridadNotificacion;
+  canal: "SMTP" | "BUZON_LOCAL";
+  estado: "ENVIADO" | "GUARDADO_OFFLINE";
+  detalle_entrega: string;
+  archivo_eml: string | null;
+  enviado_por: number;
+  remitente_nombre: string;
+  creado_en: Date | string;
+}
+
 const CREATE_NOTIFICACIONES_SQL = `
 CREATE TABLE IF NOT EXISTS \`notificaciones_internas\` (
   \`id\` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -54,6 +84,33 @@ CREATE TABLE IF NOT EXISTS \`notificaciones_lecturas\` (
   CONSTRAINT \`fk_notif_lectura_usuario\` FOREIGN KEY (\`usuario_id\`) REFERENCES \`usuarios\` (\`id\`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 
+const CREATE_CORREOS_DESPACHO_SQL = `
+CREATE TABLE IF NOT EXISTS \`correos_despacho\` (
+  \`id\` bigint unsigned NOT NULL AUTO_INCREMENT,
+  \`notificacion_id\` bigint unsigned DEFAULT NULL,
+  \`alcance\` enum('GLOBAL','INDIVIDUAL','VENDEDORES') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'GLOBAL',
+  \`destinatario_id\` int unsigned DEFAULT NULL,
+  \`destinatarios_emails\` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  \`cantidad_destinatarios\` int unsigned NOT NULL DEFAULT '1',
+  \`asunto\` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  \`mensaje\` varchar(2000) COLLATE utf8mb4_unicode_ci NOT NULL,
+  \`prioridad\` enum('INFO','AVISO','URGENTE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'INFO',
+  \`canal\` enum('SMTP','BUZON_LOCAL') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'BUZON_LOCAL',
+  \`estado\` enum('ENVIADO','GUARDADO_OFFLINE') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'GUARDADO_OFFLINE',
+  \`detalle_entrega\` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  \`archivo_eml\` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  \`enviado_por\` int unsigned NOT NULL,
+  \`creado_en\` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  KEY \`idx_correo_creado_en\` (\`creado_en\`),
+  KEY \`idx_correo_notif\` (\`notificacion_id\`),
+  KEY \`idx_correo_dest\` (\`destinatario_id\`),
+  KEY \`idx_correo_enviado_por\` (\`enviado_por\`),
+  CONSTRAINT \`fk_correo_notif\` FOREIGN KEY (\`notificacion_id\`) REFERENCES \`notificaciones_internas\` (\`id\`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT \`fk_correo_destinatario\` FOREIGN KEY (\`destinatario_id\`) REFERENCES \`usuarios\` (\`id\`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT \`fk_correo_enviado_por\` FOREIGN KEY (\`enviado_por\`) REFERENCES \`usuarios\` (\`id\`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+
 let tablesReadyPromise: Promise<void> | null = null;
 
 export async function asegurarTablasNotificaciones(): Promise<void> {
@@ -61,6 +118,7 @@ export async function asegurarTablasNotificaciones(): Promise<void> {
     tablesReadyPromise = (async () => {
       await pool.query(CREATE_NOTIFICACIONES_SQL);
       await pool.query(CREATE_LECTURAS_SQL);
+      await pool.query(CREATE_CORREOS_DESPACHO_SQL);
     })().catch((err) => {
       tablesReadyPromise = null;
       throw err;
@@ -217,4 +275,145 @@ export async function desactivarNotificacionRepo(id: number): Promise<boolean> {
     [id]
   );
   return result.affectedRows > 0;
+}
+
+export async function listarDestinatariosEmailRepo(
+  alcance: "TODOS" | "VENDEDORES" | "INDIVIDUAL",
+  destinatarioId?: number | null
+): Promise<DestinatarioEmailRow[]> {
+  if (alcance === "INDIVIDUAL") {
+    const [rows] = await pool.query<DestinatarioEmailRow[]>(
+      `SELECT id, nombre, username, email, rol
+       FROM usuarios
+       WHERE id = ? AND activo = 1
+       LIMIT 1`,
+      [destinatarioId ?? 0]
+    );
+    return rows;
+  }
+
+  if (alcance === "VENDEDORES") {
+    const [rows] = await pool.query<DestinatarioEmailRow[]>(
+      `SELECT id, nombre, username, email, rol
+       FROM usuarios
+       WHERE activo = 1 AND rol = 'VENDEDOR'
+       ORDER BY nombre ASC`
+    );
+    return rows;
+  }
+
+  const [rows] = await pool.query<DestinatarioEmailRow[]>(
+    `SELECT id, nombre, username, email, rol
+     FROM usuarios
+     WHERE activo = 1
+     ORDER BY nombre ASC`
+  );
+  return rows;
+}
+
+export async function insertarCorreoDespachoRepo(input: {
+  notificacionId: number | null;
+  alcance: AlcanceCorreoDb;
+  destinatarioId: number | null;
+  destinatariosEmails: string;
+  cantidadDestinatarios: number;
+  asunto: string;
+  mensaje: string;
+  prioridad: PrioridadNotificacion;
+  canal: "SMTP" | "BUZON_LOCAL";
+  estado: "ENVIADO" | "GUARDADO_OFFLINE";
+  detalleEntrega: string;
+  archivoEml: string | null;
+  enviadoPor: number;
+}): Promise<number> {
+  await asegurarTablasNotificaciones();
+  const [result] = await pool.query<ResultSetHeader>(
+    `INSERT INTO correos_despacho
+       (notificacion_id, alcance, destinatario_id, destinatarios_emails, cantidad_destinatarios,
+        asunto, mensaje, prioridad, canal, estado, detalle_entrega, archivo_eml, enviado_por)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.notificacionId,
+      input.alcance,
+      input.destinatarioId,
+      input.destinatariosEmails,
+      input.cantidadDestinatarios,
+      input.asunto,
+      input.mensaje,
+      input.prioridad,
+      input.canal,
+      input.estado,
+      input.detalleEntrega,
+      input.archivoEml,
+      input.enviadoPor,
+    ]
+  );
+  return result.insertId;
+}
+
+export async function listarCorreosDespachoRepo(
+  limit = 50
+): Promise<CorreoDespachoRow[]> {
+  await asegurarTablasNotificaciones();
+  const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 100);
+  const [rows] = await pool.query<CorreoDespachoRow[]>(
+    `SELECT
+       c.id,
+       c.notificacion_id,
+       c.alcance,
+       c.destinatario_id,
+       dest.nombre AS destinatario_nombre,
+       c.destinatarios_emails,
+       c.cantidad_destinatarios,
+       c.asunto,
+       c.mensaje,
+       c.prioridad,
+       c.canal,
+       c.estado,
+       c.detalle_entrega,
+       c.archivo_eml,
+       c.enviado_por,
+       rem.nombre AS remitente_nombre,
+       c.creado_en
+     FROM correos_despacho c
+     INNER JOIN usuarios rem ON rem.id = c.enviado_por
+     LEFT JOIN usuarios dest ON dest.id = c.destinatario_id
+     ORDER BY c.creado_en DESC, c.id DESC
+     LIMIT ?`,
+    [safeLimit]
+  );
+  return rows;
+}
+
+export async function obtenerCorreoDespachoPorIdRepo(
+  id: number
+): Promise<CorreoDespachoRow | null> {
+  await asegurarTablasNotificaciones();
+  const [rows] = await pool.query<CorreoDespachoRow[]>(
+    `SELECT
+       c.id,
+       c.notificacion_id,
+       c.alcance,
+       c.destinatario_id,
+       dest.nombre AS destinatario_nombre,
+       c.destinatarios_emails,
+       c.cantidad_destinatarios,
+       c.asunto,
+       c.mensaje,
+       c.prioridad,
+       c.canal,
+       c.estado,
+       c.detalle_entrega,
+       c.archivo_eml,
+       c.enviado_por,
+       rem.nombre AS remitente_nombre,
+       c.creado_en
+     FROM correos_despacho c
+     INNER JOIN usuarios rem ON rem.id = c.enviado_por
+     LEFT JOIN usuarios dest ON dest.id = c.destinatario_id
+     WHERE c.id = ?
+     LIMIT 1`,
+    [id]
+  );
+  return rows[0] ?? null;
 }

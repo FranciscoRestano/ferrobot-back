@@ -96,6 +96,22 @@ export async function insertarAuditoriaRepo(entry: {
   );
 }
 
+export const AUTH_ACCESS_ACTIONS = [
+  "AUTH_LOGIN",
+  "AUTH_LOGIN_FALLIDO",
+  "AUTH_LOGOUT",
+  "AUTH_CHANGE_PASSWORD",
+  "AUTH_RESET_PASSWORD_TOKEN",
+  "ACCESO_DENEGADO",
+] as const;
+
+const LOGIN_SUMMARY_ACTIONS = [
+  "AUTH_LOGIN",
+  "AUTH_LOGIN_FALLIDO",
+  "AUTH_LOGOUT",
+  "ACCESO_DENEGADO",
+] as const;
+
 export async function listarAuditoriaRepo(filtros: {
   accion?: string;
   entidad?: string;
@@ -103,6 +119,7 @@ export async function listarAuditoriaRepo(filtros: {
   usuarioId?: number;
   from?: string;
   to?: string;
+  soloAccesos?: boolean;
   limit: number;
   offset: number;
 }): Promise<{ rows: AuditoriaLogRow[]; total: number }> {
@@ -114,6 +131,11 @@ export async function listarAuditoriaRepo(filtros: {
   if (filtros.accion) {
     where.push("accion = ?");
     params.push(filtros.accion);
+  }
+  if (filtros.soloAccesos) {
+    const placeholders = AUTH_ACCESS_ACTIONS.map(() => "?").join(", ");
+    where.push(`accion IN (${placeholders})`);
+    params.push(...AUTH_ACCESS_ACTIONS);
   }
   if (filtros.entidad) {
     where.push("entidad = ?");
@@ -159,6 +181,7 @@ export async function obtenerResumenAuditoriaRepo(): Promise<{
   kpis: AuditoriaResumenRow;
   anomalias: ActividadAnomalaRow;
   ultimosEventos: AuditoriaLogRow[];
+  ultimosIngresos: AuditoriaLogRow[];
 }> {
   await asegurarTablaAuditoria();
 
@@ -194,9 +217,20 @@ export async function obtenerResumenAuditoriaRepo(): Promise<{
      LIMIT 10`
   );
 
+  const loginPlaceholders = LOGIN_SUMMARY_ACTIONS.map(() => "?").join(", ");
+  const [ultimosIngresos] = await pool.query<AuditoriaLogRow[]>(
+    `SELECT id, fecha, usuario_id, username, rol, accion, entidad, entidad_id, resultado, ip, detalle
+     FROM auditoria_logs
+     WHERE accion IN (${loginPlaceholders})
+     ORDER BY fecha DESC, id DESC
+     LIMIT 10`,
+    [...LOGIN_SUMMARY_ACTIONS]
+  );
+
   return {
     kpis: kpiRows[0]!,
     anomalias: anomaliaRows[0]!,
     ultimosEventos,
+    ultimosIngresos,
   };
 }

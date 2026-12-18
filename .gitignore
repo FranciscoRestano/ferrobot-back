@@ -8,6 +8,7 @@ node_modules
 /dist/
 /build/
 /backups/
+/outbox/
 *.tsbuildinfo
 
 /bench-results/
@@ -16,6 +17,7 @@ node_modules
 *.dump
 *.bak
 *.enc
+*.eml
 !/database/
 !/database/*.sql
 

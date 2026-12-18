@@ -30,6 +30,7 @@ const CORE_BACKUP_TABLES = [
 const OPTIONAL_BACKUP_TABLES = [
   "notificaciones_internas",
   "notificaciones_lecturas",
+  "correos_despacho",
 ] as const;
 
 const ALL_BACKUP_TABLES = [
@@ -154,6 +155,23 @@ const TABLE_COLUMNS: Record<BackupTable, readonly string[]> = {
     "notificacion_id",
     "usuario_id",
     "leida_en",
+  ],
+  correos_despacho: [
+    "id",
+    "notificacion_id",
+    "alcance",
+    "destinatario_id",
+    "destinatarios_emails",
+    "cantidad_destinatarios",
+    "asunto",
+    "mensaje",
+    "prioridad",
+    "canal",
+    "estado",
+    "detalle_entrega",
+    "archivo_eml",
+    "enviado_por",
+    "creado_en",
   ],
 };
 

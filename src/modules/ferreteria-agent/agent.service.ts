@@ -78,7 +78,7 @@ function detectarFueraDeAlcance(texto: string): string | null {
 export async function consultarAgente(
   input: ConsultaAgenteInput
 ): Promise<RespuestaAgente> {
-  const { mensaje, topK } = input;
+  const { mensaje, topK, modo } = input;
 
   if (typeof mensaje !== "string" || !mensaje.trim()) {
     throw new ConsultaInvalidaError(
@@ -188,7 +188,8 @@ export async function consultarAgente(
 
     const respuesta = await responderComoFerretero(
       consultaNormalizada,
-      contextoProductos
+      contextoProductos,
+      modo
     );
 
     return {
@@ -219,7 +220,8 @@ export async function consultarAgente(
 
     const skusElegidos = await seleccionarSkus(
       consultaNormalizada,
-      candidatosTexto
+      candidatosTexto,
+      modo
     );
 
     elegidos = topCandidatos.filter((c) =>

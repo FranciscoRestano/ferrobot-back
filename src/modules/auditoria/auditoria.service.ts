@@ -93,6 +93,9 @@ export async function listarAuditoria(query: ListarAuditoriaQuery) {
     50
   );
 
+  const soloAccesos =
+    query.soloAccesos === "1" || query.soloAccesos === "true";
+
   const { rows, total } = await listarAuditoriaRepo({
     ...(query.accion ? { accion: query.accion } : {}),
     ...(query.entidad ? { entidad: query.entidad } : {}),
@@ -100,6 +103,7 @@ export async function listarAuditoria(query: ListarAuditoriaQuery) {
     ...(query.usuarioId !== undefined ? { usuarioId: query.usuarioId } : {}),
     ...(query.from ? { from: query.from } : {}),
     ...(query.to ? { to: query.to } : {}),
+    ...(soloAccesos ? { soloAccesos: true } : {}),
     limit,
     offset,
   });
@@ -155,7 +159,8 @@ export interface AlertaSeguridadDto {
 }
 
 export async function obtenerResumenAuditoria() {
-  const { kpis, anomalias, ultimosEventos } = await obtenerResumenAuditoriaRepo();
+  const { kpis, anomalias, ultimosEventos, ultimosIngresos } =
+    await obtenerResumenAuditoriaRepo();
   const loginsExitosos = Number(kpis.logins_exitosos_24h ?? 0);
   const loginsFallidos = Number(kpis.logins_fallidos_24h ?? 0);
   const accesosDenegados = Number(kpis.accesos_denegados_24h ?? 0);
@@ -210,5 +215,6 @@ export async function obtenerResumenAuditoria() {
     },
     alertasSeguridad,
     ultimosEventos: ultimosEventos.map(mapAuditoriaRow),
+    ultimosIngresos: ultimosIngresos.map(mapAuditoriaRow),
   };
 }

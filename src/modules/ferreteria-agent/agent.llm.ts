@@ -4,6 +4,7 @@ import type {
   ChatCallOptions,
   ChatMessage,
   GroqChatResponse,
+  ModoConexionIA,
   OllamaChatResponse,
   OllamaEmbeddingResponse,
 } from "./agent.types";
@@ -17,8 +18,41 @@ const GROQ_COOLDOWN_MS = 60_000;
 
 let groqCallTimestamps: number[] = [];
 let groqCooldownUntil = 0;
+let modoConexionIA: ModoConexionIA = "online";
 
-function puedeUsarGroq(): { allowed: boolean; reason?: string } {
+export function obtenerModoConexionIA(): ModoConexionIA {
+  return modoConexionIA;
+}
+
+function calentarOllama(): void {
+  fetch(`${config.ollama.url}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: config.ollama.chatModel,
+      messages: [],
+      keep_alive: "30m",
+    }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => undefined);
+}
+
+export function cambiarModoConexionIA(modo: ModoConexionIA): void {
+  modoConexionIA = modo;
+  if (modo === "online") {
+    groqCooldownUntil = 0;
+  } else {
+    calentarOllama();
+  }
+}
+
+function puedeUsarGroq(
+  modoEfectivo: ModoConexionIA
+): { allowed: boolean; reason?: string } {
+  if (modoEfectivo === "offline") {
+    return { allowed: false, reason: "Modo OFFLINE activo (solo Ollama local)" };
+  }
+
   if (!config.groq.apiKey) {
     return { allowed: false, reason: "GROQ_API_KEY no configurada" };
   }
@@ -47,6 +81,7 @@ function puedeUsarGroq(): { allowed: boolean; reason?: string } {
 }
 
 export interface EstadoProveedorIA {
+  mode: ModoConexionIA;
   provider: "groq" | "ollama" | "offline";
   groqConfigured: boolean;
   groqInCooldown: boolean;
@@ -58,6 +93,7 @@ export interface EstadoProveedorIA {
 
 export async function obtenerEstadoProveedorIA(): Promise<EstadoProveedorIA> {
   const now = Date.now();
+  const mode = modoConexionIA;
   const groqConfigured = config.groq.apiKey.length > 0;
   const groqInCooldown = now < groqCooldownUntil;
 
@@ -73,13 +109,14 @@ export async function obtenerEstadoProveedorIA(): Promise<EstadoProveedorIA> {
   }
 
   const provider: EstadoProveedorIA["provider"] =
-    groqConfigured && !groqInCooldown
+    mode === "online" && groqConfigured && !groqInCooldown
       ? "groq"
       : ollamaReachable
         ? "ollama"
         : "offline";
 
   return {
+    mode,
     provider,
     groqConfigured,
     groqInCooldown,
@@ -202,19 +239,26 @@ async function chatConOllama(
 
 async function ejecutarChatConFallback(
   messages: ChatMessage[],
-  opts: ChatCallOptions
+  opts: ChatCallOptions,
+  modoOverride?: ModoConexionIA
 ): Promise<string> {
-  const groqCheck = puedeUsarGroq();
+  const modoEfectivo = modoOverride ?? modoConexionIA;
+  const groqCheck = puedeUsarGroq(modoEfectivo);
   if (groqCheck.allowed) {
     try {
       return await chatConGroq(messages, opts);
     } catch (err) {
+      groqCooldownUntil = Date.now() + GROQ_COOLDOWN_MS;
       const motivo = err instanceof Error ? err.message : String(err);
       console.warn(
-        `[LLM Fallback] Groq no disponible (${motivo}). Pasando a Ollama...`
+        `[LLM Fallback] Groq no disponible (${motivo}). Cooldown 60s y pasando a Ollama...`
       );
     }
-  } else if (config.groq.apiKey && groqCheck.reason) {
+  } else if (
+    modoEfectivo === "online" &&
+    config.groq.apiKey &&
+    groqCheck.reason
+  ) {
     console.warn(`[LLM Fallback] ${groqCheck.reason}. Pasando a Ollama...`);
   }
 
@@ -267,7 +311,8 @@ export async function generarEmbedding(texto: string): Promise<number[]> {
 
 export async function responderComoFerretero(
   preguntaUsuario: string,
-  contextoProductos: string
+  contextoProductos: string,
+  modo?: ModoConexionIA
 ): Promise<string> {
   const cruda = await ejecutarChatConFallback(
     [
@@ -277,7 +322,8 @@ export async function responderComoFerretero(
         content: PROMPTS.ferretero.buildUser(contextoProductos, preguntaUsuario),
       },
     ],
-    PROMPTS.ferretero.options
+    PROMPTS.ferretero.options,
+    modo
   );
 
   return limpiarTextoRespuesta(cruda || PROMPTS.ferretero.fallback);
@@ -285,7 +331,8 @@ export async function responderComoFerretero(
 
 export async function seleccionarSkus(
   preguntaUsuario: string,
-  candidatosTexto: string
+  candidatosTexto: string,
+  modo?: ModoConexionIA
 ): Promise<string[]> {
   const raw = await ejecutarChatConFallback(
     [
@@ -298,7 +345,8 @@ export async function seleccionarSkus(
         ),
       },
     ],
-    PROMPTS.selectorSkus.options
+    PROMPTS.selectorSkus.options,
+    modo
   );
 
   if (!raw || raw.toUpperCase().startsWith("NO")) {
